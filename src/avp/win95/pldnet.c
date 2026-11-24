@@ -332,6 +332,7 @@ static void ProcessNetMsg_AlienAISequenceChange(NETMESSAGE_ALIENSEQUENCECHANGE *
 static void ProcessNetMsg_AlienAIKilled(NETMESSAGE_ALIENAIKILLED *messagePtr, DPID senderId);
 static void ProcessNetMsg_SpotOtherSound(NETMESSAGE_SPOTOTHERSOUND *messagePtr, DPID senderId);
 void StartOfGame_PlayerPlacement(STRATEGYBLOCK *playerSbPtr,int seed);
+static void PlaceNetPlayerWithoutStartPositions(STRATEGYBLOCK *playerSbPtr, int startOfGame);
 
 static void CheckLastManStandingState();
 static void Handle_LastManStanding_Restart(DPID alienID,int seed);
@@ -9145,7 +9146,11 @@ void TeleportNetPlayerToAStartingPosition(STRATEGYBLOCK *playerSbPtr, int startO
 	}
 	
 	
-	if(!numStartPositions) return;
+	if(!numStartPositions)
+	{
+		PlaceNetPlayerWithoutStartPositions(playerSbPtr,startOfGame);
+		return;
+	}
 
 	for(start_index=FastRandom()%numStartPositions;numChecked<numStartPositions;start_index++,numChecked++)
 	{
@@ -9222,6 +9227,51 @@ void TeleportNetPlayerToAStartingPosition(STRATEGYBLOCK *playerSbPtr, int startO
 }
 #endif
 
+/* Single player levels have no multiplayer start positions. Players begin at the
+level's own start, and respawn beside a living teammate so that progress through
+the level is kept. */
+static void PlaceNetPlayerWithoutStartPositions(STRATEGYBLOCK *playerSbPtr, int startOfGame)
+{
+	extern VECTORCH PlayerStartLocation;
+	extern MATRIXCH PlayerStartMat;
+	extern MODULE * playerPherModule;
+	DYNAMICSBLOCK *dynPtr = playerSbPtr->DynPtr;
+	VECTORCH position = PlayerStartLocation;
+	MATRIXCH orientation = PlayerStartMat;
+
+	if(!startOfGame)
+	{
+		int playerIndex;
+		for(playerIndex=0;playerIndex<NET_MAXPLAYERS;playerIndex++)
+		{
+			if(netGameData.playerData[playerIndex].playerId &&
+			   netGameData.playerData[playerIndex].playerId!=AVPDPNetID &&
+			   netGameData.playerData[playerIndex].playerAlive &&
+			   netGameData.playerData[playerIndex].lastKnownPosition.vy!=100000000 &&
+			   ModuleFromPosition(&netGameData.playerData[playerIndex].lastKnownPosition,(MODULE*)0))
+			{
+				position = netGameData.playerData[playerIndex].lastKnownPosition;
+				break;
+			}
+		}
+	}
+
+	Player->ObWorld = dynPtr->Position = dynPtr->PrevPosition = position;
+	dynPtr->OrientMat = orientation;
+	MatrixToEuler(&dynPtr->OrientMat,&dynPtr->OrientEuler);
+	dynPtr->PrevOrientMat = dynPtr->OrientMat;
+	dynPtr->PrevOrientEuler = dynPtr->OrientEuler;
+
+	playerSbPtr->containingModule=ModuleFromPosition(&Player->ObWorld, (MODULE*)0);
+	playerPherModule=playerSbPtr->containingModule;
+	{
+		extern VIEWDESCRIPTORBLOCK* Global_VDB_Ptr;
+		Global_VDB_Ptr->VDB_World = Player->ObWorld;
+		AllNewModuleHandler();
+		DoObjectVisibilities();
+	}
+}
+
 /*Works out everyone's starting positions . Use a shared random numer seed
 in order to avoid having several players appearing at the same place*/
 void StartOfGame_PlayerPlacement(STRATEGYBLOCK *playerSbPtr,int seed)
@@ -9268,7 +9318,15 @@ void StartOfGame_PlayerPlacement(STRATEGYBLOCK *playerSbPtr,int seed)
 				break;
 		}
 
-		if(!numStartPositions) continue;
+		if(!numStartPositions)
+		{
+			if(netGameData.playerData[i].playerId==AVPDPNetID)
+			{
+				PlaceNetPlayerWithoutStartPositions(playerSbPtr,1);
+				return;
+			}
+			continue;
+		}
 
 		for(index=SeededFastRandom()%numStartPositions;numChecked<numStartPositions;index++,numChecked++)
 		{

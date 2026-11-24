@@ -214,6 +214,9 @@ typedef struct strategyblock
 
 	SBFLAGS SBflags;						/* flags */
 	char SBname[SB_NAME_LENGTH];
+	/* Name given by the level editor when a network game renames the object.
+	   Switches and triggers still address the object by this name. */
+	char SBToolName[SB_NAME_LENGTH];
 	#if SupportModules
 	struct module *SBmoptr;				/* needed if DBdeS are deallocted*/
 	struct modulemapblock*	SBmomptr;	/* module map block ref*/

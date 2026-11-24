@@ -66,8 +66,8 @@ def main():
     sources = list(dict.fromkeys(f for f in manifest if f not in NATIVE_ONLY))
     if 'src/bink_web.c' not in sources:
         sources.append('src/bink_web.c')
-    include = ['-Isrc/include'] + ['-I' + d for d in sorted({str(Path(f).parent) for f in sources})]
-    flags = ['-O0', '-DNDEBUG', '-DAVP_WEB_BUILTIN_SDL=1', '-DUSE_OPENGL_ES=1', '-fno-common',
+    include = ['-Isrc/include', '-I' + str(sdk / 'system/include/AL')] + ['-I' + d for d in sorted({str(Path(f).parent) for f in sources})]
+    flags = ['-O0', '-DNDEBUG', '-DEMSCRIPTEN=1', '-DAVP_WEB_BUILTIN_SDL=1', '-DUSE_OPENGL_ES=1', '-fno-common',
              '-sUSE_SDL=1', '-Wno-error=implicit-function-declaration', '-Wno-error=int-conversion',
              '-Wno-error=incompatible-function-pointer-types', '-Wno-error=incompatible-pointer-types']
 

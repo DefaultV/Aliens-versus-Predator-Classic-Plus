@@ -439,6 +439,22 @@ void UpdateGame(void)
 //	NormaliseTest();
 	MessageHistory_Maintain();
 
+	if(AvP.LevelCompleted && AvP.Network!=I_No_Network && !netGameData.skirmishMode)
+	{
+		/*
+		A single player level played cooperatively has been completed. The host ends the
+		round for everyone, and the other players wait for the host's message instead of
+		stopping their own simulation.
+		*/
+		extern void NewOnScreenMessage(unsigned char *messagePtr);
+		AvP.LevelCompleted=0;
+		if(AvP.Network==I_Host && netGameData.myGameState==NGS_Playing)
+		{
+			NewOnScreenMessage((unsigned char*)"LEVEL COMPLETE");
+			TransmitEndOfGameNetMsg();
+		}
+	}
+
 	if(AvP.LevelCompleted)
 	{
 		/*

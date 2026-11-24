@@ -1,1 +1,9 @@
 /build-web/
+web-multiplayer/FMVs
+web-multiplayer/Launcher
+web-multiplayer/Text
+web-multiplayer/avp_huds
+web-multiplayer/avp_rifs
+web-multiplayer/bin
+web-multiplayer/bin_Crossplay
+web-multiplayer/fastfile

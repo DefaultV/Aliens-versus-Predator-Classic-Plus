@@ -629,6 +629,8 @@ void InitAlienBehaviour(void* bhdata, STRATEGYBLOCK *sbPtr)
 	else
 	{
 		//in a network game , generate a new sb name (so that it gets a reasonably low value)
+		//but remember the level name so that switches can still wake the alien
+		for(i=0;i<SB_NAME_LENGTH;i++) sbPtr->SBToolName[i] = toolsData->nameID[i];
 		AssignNewSBName(sbPtr);
 	}
 

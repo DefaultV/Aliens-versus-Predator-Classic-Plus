@@ -126,6 +126,7 @@ STRATEGYBLOCK* CreateActiveStrategyBlock(void)
 
   		*ActiveStBlockListPtr++ = sb;
   		NumActiveStBlocks++;
+		memset(sb->SBToolName,0,SB_NAME_LENGTH);
   	}
 
 	return sb;
@@ -299,6 +300,19 @@ STRATEGYBLOCK* FindSBWithName(char* id_name)
 					}
 				}
 		}
+	/* Network games give placed creatures new names, so also check the
+	names they had in the level file. */
+	if(AvP.Network != I_No_Network)
+	{
+		for(i=0;i<NumActiveStBlocks;i++)
+		{
+			STRATEGYBLOCK* sbptr = ActiveStBlockList[i];
+			if(NAME_ISEQUAL(sbptr->SBToolName, id_name))
+			{
+				return sbptr;
+			}
+		}
+	}
 	// we have to return null for lifts - so that 
 	// we know that the lift is outside the env
 	return(NULL);

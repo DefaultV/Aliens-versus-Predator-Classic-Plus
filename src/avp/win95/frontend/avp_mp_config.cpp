@@ -618,7 +618,7 @@ void BuildMultiplayerLevelNameArray()
 	CoopLevelNames = (char**) AllocateMem(sizeof(char*)* NumCoopLevels);
 
 	//and the standard coop levels
-	for(i=0;i<MAX_NO_OF_COOPERATIVE_EPISODES;i++)
+	for(i=0;i<MAX_NO_OF_STANDARD_COOPERATIVE_EPISODES;i++)
 	{
 		char* level_name = GetTextString((TEXTSTRING_ID)(i+TEXTSTRING_COOPLEVEL_1));
 		if(i>=5)
@@ -636,6 +636,25 @@ void BuildMultiplayerLevelNameArray()
 		{
 			CoopLevelNames[i] = level_name;
 		}
+	}
+
+	//then the single player campaign levels
+	{
+		static const char* campaign_prefix[3] = {"Marine","Predator","Alien"};
+		const int campaign_size[3] = {MAX_NO_OF_MARINE_EPISODES,MAX_NO_OF_PREDATOR_EPISODES,MAX_NO_OF_ALIEN_EPISODES};
+		const int campaign_text[3] = {TEXTSTRING_MARINELEVELS_1,TEXTSTRING_PREDATORLEVELS_1,TEXTSTRING_ALIENLEVELS_1};
+		int index = MAX_NO_OF_STANDARD_COOPERATIVE_EPISODES;
+		for(int c=0;c<3;c++)
+		{
+			for(int e=0;e<campaign_size[c];e++,index++)
+			{
+				char* level_name = GetTextString((TEXTSTRING_ID)(campaign_text[c]+e));
+				sprintf(buffer,"%s: %s",campaign_prefix[c],level_name);
+				CoopLevelNames[index] = (char*) AllocateMem(strlen(buffer)+1);
+				strcpy(CoopLevelNames[index],buffer);
+			}
+		}
+		GLOBALASSERT(index==MAX_NO_OF_COOPERATIVE_EPISODES);
 	}
 
 	//now add the custom level names
