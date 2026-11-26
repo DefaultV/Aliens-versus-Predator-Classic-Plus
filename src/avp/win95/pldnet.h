@@ -298,6 +298,15 @@ typedef struct netgame_gamedata
 
 	char customLevelName[40];
 
+	//co-op alien waves
+	int generatorBalance; //0 = off, otherwise alien kills that one player death is worth
+	int waveNumber; //attack phases of the hive so far (0 = none yet)
+	BOOL hiveRegrouping;
+	BOOL coopWaveMode; //0 = classic generators, 1 = modern waves
+	int waveCountdown; //modern: seconds until the next wave (0 while a wave is running)
+	int waveAliensLeft; //modern: aliens still to kill in this wave
+	int waveDifficulty; //modern: 0..9, shown as 1..10
+
 }NETGAME_GAMEDATA;
 
 /* ---------------------------------------------------------------------
@@ -388,6 +397,14 @@ typedef struct netmessage_gamedescription
 	unsigned int fallingDamage:1;
 	unsigned int pistolInfiniteAmmo:1;
 	unsigned int specialistPistols:1;
+	unsigned int hiveRegrouping:1;
+	unsigned int coopWaveMode:1;
+
+	unsigned char generatorBalance;
+	unsigned short waveNumber;
+	unsigned char waveCountdown;
+	unsigned short waveAliensLeft;
+	unsigned char waveDifficulty;
 
 } PACKED NETMESSAGE_GAMEDESCRIPTION;
 PACKED_POP
@@ -1099,6 +1116,14 @@ void LogNetInfo(char *msg);
 extern BOOL AreThereAnyLivesLeft();
 
 extern void DoMultiplayerSpecificHud();
+extern void NetGame_UpdateHiveWave(void);
+#define WAVEMSG_START 0
+#define WAVEMSG_REGROUP 1
+#define WAVEMSG_CLEARED 2
+extern void NetGame_ShowWaveMessage(int wave, int kind);
+extern int NetGame_ModernCoopWaves(void);
+extern int NetGame_WaveInProgress(void);
+extern int NetGame_CountLivingPlayers(void);
 
 extern void GetNextMultiplayerObservedPlayer();
 extern void TurnOffMultiplayerObserveMode();

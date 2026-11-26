@@ -1172,11 +1172,29 @@ static void NetPlayerDeadProcessing(STRATEGYBLOCK *sbPtr)
 {
 	PLAYER_STATUS *psPtr= (PLAYER_STATUS *) (sbPtr->SBdataptr);
 
+	static int operateWasDown = 0;
+	int operatePressed;
+
 	/* call the read input function so that we can still respawn/quit, etc */
 	ReadPlayerGameInput(sbPtr);
 
-	/* check for re-spawn */
-	if(psPtr->Mvt_InputRequests.Flags.Rqst_Operate)
+	operatePressed = psPtr->Mvt_InputRequests.Flags.Rqst_Operate && !operateWasDown;
+	operateWasDown = psPtr->Mvt_InputRequests.Flags.Rqst_Operate;
+
+	/* modern co-op waves: no respawning until the wave is cleared; watch a teammate meanwhile */
+	if(NetGame_WaveInProgress())
+	{
+		extern DPID MultiplayerObservedPlayer;
+		if(!MultiplayerObservedPlayer || operatePressed)
+		{
+			GetNextMultiplayerObservedPlayer();
+			MakePlayersWeaponPickupVisible();
+		}
+		return;
+	}
+
+	/* check for re-spawn (modern co-op waves: automatic once the wave is over) */
+	if(psPtr->Mvt_InputRequests.Flags.Rqst_Operate || NetGame_ModernCoopWaves())
 	{
 		if(AreThereAnyLivesLeft())
 		{
@@ -1680,8 +1698,25 @@ static void LoadInMovementValues(void)
 void ThrowAFlare(void)
 {
 	extern int NumberOfFlaresActive;
+	extern int NetGame_ModernCoopWaves(void);
+	int flaresActive = NumberOfFlaresActive;
+	int maxFlares = 4;
+
+	/* Modern co-op waves: unlimited flares. Count the flares that are really
+	   burning (the counter can drift when flares are removed some other way)
+	   and allow more of them at once. */
+	if (NetGame_ModernCoopWaves())
+	{
+		int sbIndex;
+		flaresActive = 0;
+		for (sbIndex = 0; sbIndex < NumActiveStBlocks; sbIndex++)
+		{
+			if (ActiveStBlockList[sbIndex]->I_SBtype == I_BehaviourFlareGrenade) flaresActive++;
+		}
+		maxFlares = 12;
+	}
 	
-	if (NumberOfFlaresActive<4)
+	if (flaresActive<maxFlares)
 	{
 		extern VIEWDESCRIPTORBLOCK *ActiveVDBList[];
 		VIEWDESCRIPTORBLOCK *VDBPtr = ActiveVDBList[0];

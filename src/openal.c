@@ -199,9 +199,14 @@ int PlatStartSoundSys()
 
 	attrlist[0] = ALC_FREQUENCY;
 	attrlist[1] = AvpFrequency;
+#if EMSCRIPTEN
+	/* Emscripten's alcCreateContext fails on attributes it doesn't know, including ALC_SYNC. */
+	attrlist[2] = 0;
+#else
 	attrlist[2] = ALC_SYNC;
 	attrlist[3] = AL_FALSE;
 	attrlist[4] = 0;
+#endif
 
 	AvpSoundDevice = alcOpenDevice(NULL);
 	if (AvpSoundDevice == NULL) {
@@ -1061,6 +1066,24 @@ void UpdateSoundFrequencies()
 	}
 }
 
+
+/* Emscripten's alBufferData reads 16-bit samples as HEAP16[ptr >> 1], so data
+   at an odd address (common in fastfiles, after the sample name) comes out
+   one byte off and turns into loud noise. Copy it to aligned memory first. */
+static void BufferWavData(ALuint buffer, ALenum format, const ALvoid *data, int len, int freq)
+{
+	if (((size_t)data & 3) != 0) {
+		void *aligned = malloc(len > 0 ? len : 1);
+		if (aligned != NULL) {
+			memcpy(aligned, data, len);
+			alBufferData(buffer, format, aligned, len, freq);
+			free(aligned);
+			return;
+		}
+	}
+	alBufferData(buffer, format, data, len, freq);
+}
+
 static int LoadWAV( ALvoid* data, ALvoid** bufferPtr, ALushort* format, ALushort* freq, int* len, int* seclen )
 {
 	FormatChunk fmtChunk;
@@ -1150,7 +1173,7 @@ int LoadWavFile(int soundNum, char * wavFileName)
 	}
 	
 	alGenBuffers(1, &(GameSounds[soundNum].dsBufferP));
-	alBufferData(GameSounds[soundNum].dsBufferP, format, bufferPtr, len, freq);
+	BufferWavData(GameSounds[soundNum].dsBufferP, format, bufferPtr, len, freq);
 
 	// get the basename of the filename
 	wavname = strrchr(wavFileName, '\\');
@@ -1200,7 +1223,7 @@ fprintf(stderr, "OPENAL: Loaded %s\n", GameSounds[soundIndex].wavName);
 	if( LoadWAV( bufferPtr, &udata, &rfmt, &rfreq, &len, &seclen ) ) {
 	
 		alGenBuffers(1, &(GameSounds[soundIndex].dsBufferP));
-		alBufferData (GameSounds[soundIndex].dsBufferP, rfmt, udata, len, rfreq);
+		BufferWavData(GameSounds[soundIndex].dsBufferP, rfmt, udata, len, rfreq);
 			      
 		//GameSounds[soundIndex].loaded = 1;
 		GameSounds[soundIndex].flags = SAMPLE_IN_HW;

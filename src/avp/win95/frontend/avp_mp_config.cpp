@@ -289,6 +289,12 @@ void LoadMultiplayerConfiguration(const char* name)
 	{
 		netGameData.customLevelName[0] = 0;
 	}
+
+	//added for the web port; older files end before this and keep the default
+	fread(&netGameData.generatorBalance,sizeof(int),1,file);
+	fread(&netGameData.coopWaveMode,sizeof(BOOL),1,file);
+	fread(&netGameData.waveDifficulty,sizeof(int),1,file);
+	if(netGameData.waveDifficulty<0 || netGameData.waveDifficulty>9) netGameData.waveDifficulty=0;
 	
 	fclose(file);
 
@@ -396,6 +402,10 @@ void SaveMultiplayerConfiguration(const char* name)
 	fwrite(&length,sizeof(int),1,file);
 	//and now the string
 	fwrite(netGameData.customLevelName,1,length,file);
+
+	fwrite(&netGameData.generatorBalance,sizeof(int),1,file);
+	fwrite(&netGameData.coopWaveMode,sizeof(BOOL),1,file);
+	fwrite(&netGameData.waveDifficulty,sizeof(int),1,file);
 	
 
 	fclose(file);

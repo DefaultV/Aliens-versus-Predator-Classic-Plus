@@ -976,6 +976,30 @@ void CheckIfMirroringIsRequired(void)
 }
 #endif
 
+/* Web port: the screen changed size mid-game; make the view fill it again. */
+void ResizeGameViewToScreen(void)
+{
+	extern VIEWDESCRIPTORBLOCK *Global_VDB_Ptr;
+	if (!Global_VDB_Ptr) return;
+
+	Global_VDB_Ptr->VDB_ClipLeft = ScreenDescriptorBlock.SDB_ClipLeft;
+	Global_VDB_Ptr->VDB_ClipRight = ScreenDescriptorBlock.SDB_ClipRight;
+	Global_VDB_Ptr->VDB_ClipUp = ScreenDescriptorBlock.SDB_ClipUp;
+	Global_VDB_Ptr->VDB_ClipDown = ScreenDescriptorBlock.SDB_ClipDown;
+	Global_VDB_Ptr->VDB_CentreX = ScreenDescriptorBlock.SDB_CentreX;
+	Global_VDB_Ptr->VDB_CentreY = ScreenDescriptorBlock.SDB_CentreY;
+	if(AvP.PlayerType == I_Alien)
+	{
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,4);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,4);
+	}
+	else
+	{
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,2);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,2);
+	}
+}
+
 #define MinChangeInXSize 8
 void MakeViewingWindowSmaller(void)
 {
@@ -991,13 +1015,13 @@ void MakeViewingWindowSmaller(void)
 	}
 	if(AvP.PlayerType == I_Alien)
 	{
-		Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/4;
-		Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/4;
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,4);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,4);
 	}
 	else
 	{
-		Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/2;
-		Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/2;
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,2);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,2);
 	}
 	//BlankScreen(); 
 }
@@ -1016,13 +1040,13 @@ void MakeViewingWindowLarger(void)
 	}
 	if(AvP.PlayerType == I_Alien)
 	{
-		Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/4;
-		Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/4;
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,4);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,4);
 	}
 	else
 	{
-		Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/2;
-		Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/2;
+		Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,2);
+		Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,2);
 	}
 }
 

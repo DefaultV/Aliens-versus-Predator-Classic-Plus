@@ -175,6 +175,7 @@ static GLuint FramebufferTexture;
 static GLsizei FramebufferTextureWidth;
 static GLsizei FramebufferTextureHeight;
 static GLuint FramebufferObject;
+static GLint MaxFramebufferSize = 2048;
 static GLuint FramebufferDepthObject;
 
 /* originally was "/usr/lib/libGL.so.1:/usr/lib/tls/libGL.so.1:/usr/X11R6/lib/libGL.so" */
@@ -695,6 +696,11 @@ static void DumpVideoModeInfo(SDL_Window* w) {
 }
 #endif
 
+/* frustum.c: widescreen support */
+extern void SetViewAspect(int width, int height);
+extern int AspectProjX(int extent, int divisor);
+extern int AspectProjY(int extent, int divisor);
+
 static void SetWindowSize(int PhysicalWidth, int PhysicalHeight, int VirtualWidth, int VirtualHeight)
 {
 #if defined(WINDOW_SIZE_DEBUG)
@@ -710,8 +716,10 @@ static void SetWindowSize(int PhysicalWidth, int PhysicalHeight, int VirtualWidt
 	ScreenDescriptorBlock.SDB_Height    = VirtualHeight;
 	ScreenDescriptorBlock.SDB_CentreX   = VirtualWidth/2;
 	ScreenDescriptorBlock.SDB_CentreY   = VirtualHeight/2;
-	ScreenDescriptorBlock.SDB_ProjX     = VirtualWidth/2;
-	ScreenDescriptorBlock.SDB_ProjY     = VirtualHeight/2;
+	/* widescreen: keep the 4:3 vertical view and widen the horizontal one */
+	SetViewAspect(VirtualWidth, VirtualHeight);
+	ScreenDescriptorBlock.SDB_ProjX     = AspectProjX(VirtualWidth,2);
+	ScreenDescriptorBlock.SDB_ProjY     = AspectProjY(VirtualHeight,2);
 	ScreenDescriptorBlock.SDB_ClipLeft  = 0;
 	ScreenDescriptorBlock.SDB_ClipRight = VirtualWidth;
 	ScreenDescriptorBlock.SDB_ClipUp    = 0;
@@ -964,6 +972,7 @@ static int SetOGLVideoMode(int Width, int Height)
 			FramebufferTextureHeight = maxRenderSize;
 		}
 		printf("DEBUG3:%d,%d\n", FramebufferTextureWidth, FramebufferTextureHeight);
+		MaxFramebufferSize = maxRenderSize;
 
 		pglGenTextures(1, &FramebufferTexture);
 		pglGenFramebuffers(1, &FramebufferObject);
@@ -2010,7 +2019,72 @@ static int MainGame_Init(void);
 static int MainGame_Update(void);
 static int MainGame_Deinit(void);
 
+#ifdef AVP_WEB_BUILTIN_SDL
+/* Rebuild the offscreen framebuffer the 3D view is drawn into. It is
+   supersampled 2x on smaller screens. */
+static void ResizeFramebuffer(int width, int height)
+{
+	int scale = (width * height <= 1280 * 800) ? 2 : 1;
+	GLint boundFramebuffer = 0;
+
+	FramebufferTextureWidth = min(width * scale, MaxFramebufferSize);
+	FramebufferTextureHeight = min(height * scale, MaxFramebufferSize);
+
+	pglGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFramebuffer);
+
+	pglBindTexture(GL_TEXTURE_2D, FramebufferTexture);
+	pglTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, FramebufferTextureWidth, FramebufferTextureHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+	pglBindTexture(GL_TEXTURE_2D, 0);
+
+	pglBindRenderbuffer(GL_RENDERBUFFER, FramebufferDepthObject);
+	pglRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, FramebufferTextureWidth, FramebufferTextureHeight);
+
+	if ((GLuint)boundFramebuffer == FramebufferObject) {
+		pglBindFramebuffer(GL_FRAMEBUFFER, FramebufferObject);
+		pglViewport(0, 0, FramebufferTextureWidth, FramebufferTextureHeight);
+	} else {
+		pglBindRenderbuffer(GL_RENDERBUFFER, 0);
+	}
+}
+
+/* The page sizes the canvas with CSS (it fills the page). Match the game's
+   resolution to it, so any aspect ratio works. */
+static void WebSyncCanvasSize(void)
+{
+	extern void ResizeGameViewToScreen(void);
+	int w, h;
+
+	if (window == NULL || FramebufferObject == 0) return;
+
+	w = EM_ASM_INT({ var c = Module['canvas']; return c ? Math.round(c.clientWidth) : 0; });
+	h = EM_ASM_INT({ var c = Module['canvas']; return c ? Math.round(c.clientHeight) : 0; });
+	if (w < 160 || h < 120) return;
+	if (w > MaxFramebufferSize) w = MaxFramebufferSize;
+	if (h > MaxFramebufferSize) h = MaxFramebufferSize;
+	if (w == ViewportWidth && h == ViewportHeight) return;
+
+	WindowWidth = w;
+	WindowHeight = h;
+	emscripten_set_canvas_element_size("#canvas", w, h);
+	ResizeFramebuffer(w, h);
+
+	if (RenderingMode == RENDERING_MODE_SOFTWARE) {
+		/* menus stay 640x480 and are letterboxed */
+		SetWindowSize(w, h, 640, 480);
+	} else {
+		SetWindowSize(w, h, w, h);
+		if (main_loop_state == 5) ResizeGameViewToScreen();
+		pglBindFramebuffer(GL_FRAMEBUFFER, FramebufferObject);
+		pglBindRenderbuffer(GL_RENDERBUFFER, FramebufferDepthObject);
+		pglViewport(0, 0, FramebufferTextureWidth, FramebufferTextureHeight);
+	}
+}
+#endif
+
 static void main_loop(void) {
+#ifdef AVP_WEB_BUILTIN_SDL
+	WebSyncCanvasSize();
+#endif
 	switch (main_loop_state) {
 		case 0:
 			return;

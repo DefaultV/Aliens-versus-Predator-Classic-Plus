@@ -4300,10 +4300,10 @@ void D3D_DrawWaterPatch(int xOrigin, int yOrigin, int zOrigin)
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -4314,10 +4314,10 @@ void D3D_DrawWaterPatch(int xOrigin, int yOrigin, int zOrigin)
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -4854,10 +4854,10 @@ void D3D_DrawForceField(int xOrigin, int yOrigin, int zOrigin, int fieldType)
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -4868,10 +4868,10 @@ void D3D_DrawForceField(int xOrigin, int yOrigin, int zOrigin, int fieldType)
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -4929,10 +4929,10 @@ void D3D_DrawPowerFence(int xOrigin, int yOrigin, int zOrigin, int xScale, int y
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -4943,10 +4943,10 @@ void D3D_DrawPowerFence(int xOrigin, int yOrigin, int zOrigin, int xScale, int y
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5085,10 +5085,10 @@ void D3D_DrawWaterFall(int xOrigin, int yOrigin, int zOrigin)
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5099,10 +5099,10 @@ void D3D_DrawWaterFall(int xOrigin, int yOrigin, int zOrigin)
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5191,10 +5191,10 @@ void D3D_DrawMoltenMetal(int xOrigin, int yOrigin, int zOrigin)
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5205,10 +5205,10 @@ void D3D_DrawMoltenMetal(int xOrigin, int yOrigin, int zOrigin)
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5659,10 +5659,10 @@ void D3D_DrawWaterOctagonPatch(int xOrigin, int yOrigin, int zOrigin, int xOffse
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5673,10 +5673,10 @@ void D3D_DrawWaterOctagonPatch(int xOrigin, int yOrigin, int zOrigin, int xOffse
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5754,10 +5754,10 @@ void D3D_DrawCable(VECTORCH *centrePtr, MATRIXCH *orientationPtr)
 			/* is particle within normal view frustrum ? */
 			if(AvP.PlayerType==I_Alien)	/* wide frustrum */
 			{
-				if(( (-point->vx <= point->vz*2)
-		   			&&(point->vx <= point->vz*2)
-					&&(-point->vy <= point->vz*2)
-					&&(point->vy <= point->vz*2) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,2*FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,2*FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,2*FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}
@@ -5768,10 +5768,10 @@ void D3D_DrawCable(VECTORCH *centrePtr, MATRIXCH *orientationPtr)
 			}
 			else
 			{
-				if(( (-point->vx <= point->vz)
-		   			&&(point->vx <= point->vz)
-					&&(-point->vy <= point->vz)
-					&&(point->vy <= point->vz) ))
+				if(( (-point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+		   			&&(point->vx <= MUL_FIXED(point->vz,FrustumXScale))
+					&&(-point->vy <= MUL_FIXED(point->vz,FrustumYScale))
+					&&(point->vy <= MUL_FIXED(point->vz,FrustumYScale)) ))
 				{
 					MeshVertexOutcode[i]=1;
 				}

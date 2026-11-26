@@ -1,6 +1,7 @@
 /*----------------Patrick 15/11/96-------------------
  Source for NPC generator behavior
  ----------------------------------------------------*/
+#include <string.h>
 #include "3dc.h"
 #include "inline.h"
 #include "module.h"
@@ -23,6 +24,9 @@
 
 #include "huddefs.h"
 #include "showcmds.h"
+#include "pldnet.h"
+#include "language.h"
+#include <stdio.h>
 
 /* externs for this file */
 extern int NormalFrameTime;
@@ -68,6 +72,11 @@ static int GeneratorBalance_GlobalLimit();
 static int GeneratorBalance_LocalLimit(int normal_limit);
 
 BOOL UseGeneratorBalance = FALSE;
+extern int GeneratorBalance_PlayerScoreValue;
+
+static BOOL ModernCoopWaves(void);
+static void UpdateCoopWaves(void);
+void ResetCoopWaves(void);
 struct
 {
 
@@ -140,6 +149,9 @@ void GeneratorBehaviour(STRATEGYBLOCK *sbPtr)
 //	textprint("GenBeh\n");
 	if(AvP.Network != I_No_Network && AvP.NetworkAIServer==0) return;
 //	textprint("GenBeh ok\n");
+
+	/* modern co-op waves spawn through the generators themselves (see UpdateCoopWaves) */
+	if(ModernCoopWaves()) return;
 
 	/* if our number of generators/minute is not > 0, the generator system is
 	effectively turned off... */
@@ -412,6 +424,7 @@ void InitHive(void)
 	STRATEGYBLOCK *sbPtr;
 		
 	GeneratorBalance_Init();
+	ResetCoopWaves();
 
 	/* initialise the hive data */
 	NPCHive.currentState = HS_Attack;
@@ -575,6 +588,7 @@ void DoHive(void)
 
 	if(AvP.Network != I_No_Network)
 	{
+		GeneratorBalance_PlayerScoreValue = netGameData.generatorBalance;
 		GeneratorBalance_PerFrameMaintenance();	
 	}
 	
@@ -582,6 +596,13 @@ void DoHive(void)
 	Alt_NearAliens=0;
 	FarAliens=Alt_FarAliens;
 	Alt_FarAliens=0;
+
+	/* modern co-op waves: always attacking, waves come from UpdateCoopWaves */
+	if(ModernCoopWaves())
+	{
+		NPCHive.currentState = HS_Attack;
+		NPCHive.hiveStateTimer = ONE_FIXED;
+	}
 
 	/* chack hive state timer */
 	NPCHive.hiveStateTimer -= NormalFrameTime;
@@ -608,6 +629,14 @@ void DoHive(void)
 			NPCHive.currentState = HS_Attack;
 		}
 		ResetHiveStateTime();
+	}
+
+	if(AvP.Network != I_No_Network)
+	{
+		if(ModernCoopWaves())
+			UpdateCoopWaves();
+		else
+			NetGame_UpdateHiveWave();
 	}
 	
 	/* check gen rate timer */
@@ -1032,6 +1061,8 @@ static void GeneratorBalance_Init()
 
 	GeneratorBalance.MaxOwnSettingNpc = 0;	
 
+	/* PerFrameMaintenance only notices changes, so pick up a value that is already set */
+	UseGeneratorBalance = (GeneratorBalance.PlayerValue>0);
 }
 
 void GeneratorBalance_NotePlayerDeath()
@@ -1177,5 +1208,270 @@ static int GeneratorBalance_LocalLimit(int normal_limit)
 		
 		return(normal_limit + min(alien_shortfall,shift));
 		
+	}
+}
+
+
+/*--------------------------------------------------------------------
+  Modern co-op waves (web port)
+
+  Only the AI server (host) runs this. Each wave has a fixed number of
+  aliens, spawned in quick succession at generators the players can't
+  see. When they're all dead there's a short break, then a bigger wave.
+  Later waves mix in predaliens and praetorians. It never ends.
+  --------------------------------------------------------------------*/
+#define WAVE_FIRST_DELAY		(15*ONE_FIXED)
+#define WAVE_INTERMISSION		(15*ONE_FIXED)	/* at difficulty 1; down to 8s at 10 */
+#define WAVE_SPAWN_INTERVAL		(ONE_FIXED/3)	/* at difficulty 1; divided by the difficulty */
+#define WAVE_MAX_ALIVE			(60)			/* hard ceiling, for frame rate */
+#define WAVE_STALL_TIME			(120*ONE_FIXED)	/* no kills for this long after the last spawn: move on */
+#define WAVE_MAX_CANDIDATES		(64)
+
+static struct
+{
+	BOOL started;
+	BOOL active;
+	int timer;
+	int toSpawn;
+	int spawnTimer;
+	int stallTimer;
+	int lastAlive;
+	int wipeTimer;
+} CoopWave;
+
+static BOOL ModernCoopWaves(void)
+{
+	return (AvP.Network != I_No_Network && netGameData.gameType == NGT_Coop && netGameData.coopWaveMode);
+}
+
+void ResetCoopWaves(void)
+{
+	memset(&CoopWave, 0, sizeof(CoopWave));
+	netGameData.waveNumber = 0;
+	netGameData.hiveRegrouping = FALSE;
+	netGameData.waveCountdown = 0;
+	netGameData.waveAliensLeft = 0;
+}
+
+/* living aliens that came out of a generator (placed aliens don't count) */
+static int CountWaveAliens(void)
+{
+	int sbIndex, count = 0;
+	for(sbIndex = 0; sbIndex < NumActiveStBlocks; sbIndex++)
+	{
+		STRATEGYBLOCK *sbPtr = ActiveStBlockList[sbIndex];
+		ALIEN_STATUS_BLOCK *alienStatus;
+		if(sbPtr->I_SBtype != I_BehaviourAlien) continue;
+		alienStatus = (ALIEN_STATUS_BLOCK *)sbPtr->SBdataptr;
+		if(!alienStatus || !alienStatus->generator_sbptr) continue;
+		if(alienStatus->BehaviourState == ABS_Dying) continue;
+		count++;
+	}
+	return count;
+}
+
+static int CountCoopPlayers(void)
+{
+	int i, count = 0;
+	for(i = 0; i < NET_MAXPLAYERS; i++)
+	{
+		if(netGameData.playerData[i].playerId) count++;
+	}
+	return (count > 0) ? count : 1;
+}
+
+static BOOL GeneratorSeenByAnyPlayer(STRATEGYBLOCK *genSbPtr)
+{
+	int sbIndex;
+	if(ModuleCurrVisArray[genSbPtr->containingModule->m_index]) return TRUE;
+	for(sbIndex = 0; sbIndex < NumActiveStBlocks; sbIndex++)
+	{
+		STRATEGYBLOCK *playerSbPtr = ActiveStBlockList[sbIndex];
+		NETGHOSTDATABLOCK *ghostData;
+		if(playerSbPtr->I_SBtype != I_BehaviourNetGhost) continue;
+		ghostData = (NETGHOSTDATABLOCK *)playerSbPtr->SBdataptr;
+		if(ghostData->type == I_BehaviourAlienPlayer ||
+		   ghostData->type == I_BehaviourMarinePlayer ||
+		   ghostData->type == I_BehaviourPredatorPlayer)
+		{
+			if(playerSbPtr->containingModule &&
+			   IsModuleVisibleFromModule(playerSbPtr->containingModule, genSbPtr->containingModule))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+static int WaveRandom(int range)
+{
+	int r = FastRandom();
+	if(r < 0) r = -r;
+	return (range > 0) ? (r % range) : 0;
+}
+
+/* difficulty 1..10 */
+static int WaveDifficulty(void)
+{
+	int d = netGameData.waveDifficulty + 1;
+	if(d < 1) d = 1;
+	if(d > 10) d = 10;
+	return d;
+}
+
+static ALIEN_TYPE PickWaveAlienType(int wave)
+{
+	int d = WaveDifficulty();
+	int roll = WaveRandom(100);
+	int praetorianChance = 0;
+	int predalienChance = 0;
+	/* stronger aliens turn up earlier and more often on higher difficulties */
+	int predalienFrom = (d >= 5) ? 1 : 2;
+	int praetorianFrom = max(2, 4 - (d-1)/3);
+	int chanceScale = 4 + (d-1); /* quarters: 1x at difficulty 1, 3.25x at 10 */
+
+	if(wave >= praetorianFrom) praetorianChance = min(((4 + 3*(wave-praetorianFrom)) * chanceScale) / 4, 25 + 3*(d-1));
+	if(wave >= predalienFrom) predalienChance = min(((5 + 5*(wave-predalienFrom)) * chanceScale) / 4, 35 + 3*(d-1));
+	/* always leave some ordinary aliens in the mix */
+	if(praetorianChance + predalienChance > 80) predalienChance = max(0, 80 - praetorianChance);
+
+	if(roll < praetorianChance) return AT_Praetorian;
+	roll -= praetorianChance;
+	if(roll < predalienChance) return AT_Predalien;
+	return AT_Standard;
+}
+
+static BOOL SpawnWaveAlien(int wave)
+{
+	STRATEGYBLOCK *candidates[WAVE_MAX_CANDIDATES];
+	int numCandidates = 0;
+	int activeOnly;
+
+	/* prefer generators the level has switched on; fall back to any of them */
+	for(activeOnly = 1; activeOnly >= 0 && numCandidates == 0; activeOnly--)
+	{
+		int sbIndex;
+		for(sbIndex = 0; sbIndex < NumActiveStBlocks && numCandidates < WAVE_MAX_CANDIDATES; sbIndex++)
+		{
+			STRATEGYBLOCK *sbPtr = ActiveStBlockList[sbIndex];
+			GENERATOR_BLOCK *genBlock;
+			if(sbPtr->I_SBtype != I_BehaviourGenerator) continue;
+			genBlock = (GENERATOR_BLOCK *)sbPtr->SBdataptr;
+			if(!genBlock || !sbPtr->containingModule || !sbPtr->containingModule->m_aimodule) continue;
+			if(activeOnly && !genBlock->Active) continue;
+			if(PherAi_Buf[sbPtr->containingModule->m_aimodule->m_index] >= MAX_GENERATORNPCSPERMODULE) continue;
+			if(GeneratorSeenByAnyPlayer(sbPtr)) continue;
+			candidates[numCandidates++] = sbPtr;
+		}
+	}
+	if(numCandidates == 0) return FALSE;
+
+	CreateAlienDynamic(candidates[WaveRandom(numCandidates)], PickWaveAlienType(wave));
+	return TRUE;
+}
+
+static void UpdateCoopWaves(void)
+{
+	int alive, players, shift;
+	int d = WaveDifficulty();
+	extern int AlienDynamicHealthScale;
+
+	if(netGameData.myGameState != NGS_Playing) return;
+	if(NPCHive.numGenerators <= 0) return; /* nowhere to spawn from */
+
+	shift = UseGeneratorBalance ? GeneratorBalance.MaxAIShift : 0;
+	players = CountCoopPlayers();
+	alive = CountWaveAliens();
+
+	if(!CoopWave.started)
+	{
+		CoopWave.started = TRUE;
+		CoopWave.active = FALSE;
+		CoopWave.timer = WAVE_FIRST_DELAY;
+	}
+
+	if(!CoopWave.active)
+	{
+		CoopWave.timer -= NormalFrameTime;
+		if(CoopWave.timer > 0)
+		{
+			netGameData.waveCountdown = (CoopWave.timer + ONE_FIXED - 1) / ONE_FIXED;
+			netGameData.waveAliensLeft = alive;
+			return;
+		}
+
+		/* start the next wave */
+		{
+			int wave = netGameData.waveNumber + 1;
+			int size = (6 + 4*(wave-1) + 3*(players-1) + 2*shift) * d;
+			if(size < 3) size = 3;
+
+			netGameData.waveNumber = wave;
+			CoopWave.active = TRUE;
+			CoopWave.toSpawn = size;
+			CoopWave.spawnTimer = 0;
+			CoopWave.stallTimer = 0;
+			CoopWave.lastAlive = alive;
+			NetGame_ShowWaveMessage(wave, WAVEMSG_START);
+		}
+	}
+
+	/* everyone dead mid-wave: game over */
+	if(NetGame_CountLivingPlayers() == 0)
+	{
+		CoopWave.wipeTimer += NormalFrameTime;
+		if(CoopWave.wipeTimer > 3*ONE_FIXED)
+		{
+			static char wipedMessage[100];
+			sprintf(wipedMessage, "%s %d", GetTextString(TEXTSTRING_MULTIPLAYER_TEAMWIPED_NEW), netGameData.waveNumber);
+			NewOnScreenMessage((unsigned char *)wipedMessage);
+			TransmitEndOfGameNetMsg();
+			return;
+		}
+	}
+	else
+	{
+		CoopWave.wipeTimer = 0;
+	}
+
+	/* wave running: spawn while under the limit for living aliens */
+	{
+		int cap = ((14 + netGameData.waveNumber/2 + 2*(players-1) + shift) * (d+2)) / 3;
+		int maxCap = min(28 + 4*(d-1), WAVE_MAX_ALIVE);
+		if(cap < 6) cap = 6;
+		if(cap > maxCap) cap = maxCap;
+
+		CoopWave.spawnTimer -= NormalFrameTime;
+		if(CoopWave.toSpawn > 0 && CoopWave.spawnTimer <= 0 && alive < cap)
+		{
+			/* tougher aliens on higher difficulties: +15% health per step */
+			AlienDynamicHealthScale = ONE_FIXED + ((d-1) * ONE_FIXED * 15) / 100;
+			if(SpawnWaveAlien(netGameData.waveNumber))
+			{
+				CoopWave.toSpawn--;
+				alive++;
+			}
+			AlienDynamicHealthScale = ONE_FIXED;
+			CoopWave.spawnTimer = WAVE_SPAWN_INTERVAL / d;
+		}
+	}
+
+	/* a wave can't hang forever on an alien nobody can reach */
+	if(alive < CoopWave.lastAlive || CoopWave.toSpawn > 0)
+		CoopWave.stallTimer = 0;
+	else
+		CoopWave.stallTimer += NormalFrameTime;
+	CoopWave.lastAlive = alive;
+
+	netGameData.waveCountdown = 0;
+	netGameData.waveAliensLeft = CoopWave.toSpawn + alive;
+
+	if(CoopWave.toSpawn == 0 && (alive == 0 || CoopWave.stallTimer > WAVE_STALL_TIME))
+	{
+		CoopWave.active = FALSE;
+		CoopWave.timer = max(8*ONE_FIXED, WAVE_INTERMISSION - (d-1)*ONE_FIXED);
+		netGameData.waveCountdown = CoopWave.timer / ONE_FIXED;
+		NetGame_ShowWaveMessage(netGameData.waveNumber, WAVEMSG_CLEARED);
 	}
 }

@@ -393,6 +393,9 @@ as invisible.
 
 NB the strategyblock passed here is a reference to the generator sb
 --------------------------------------------------------------------*/
+/* Health multiplier for generated aliens (fixed point). Modern co-op waves raise it with the wave difficulty. */
+int AlienDynamicHealthScale = ONE_FIXED;
+
 void CreateAlienDynamic(STRATEGYBLOCK *Generator, ALIEN_TYPE type_of_alien)
 {
 	STRATEGYBLOCK* sbPtr;
@@ -485,8 +488,8 @@ void CreateAlienDynamic(STRATEGYBLOCK *Generator, ALIEN_TYPE type_of_alien)
 					break;
 			}
 			LOCALASSERT(NpcData);
-			sbPtr->SBDamageBlock.Health=NpcData->StartingStats.Health<<ONE_FIXED_SHIFT;
-			sbPtr->SBDamageBlock.Armour=NpcData->StartingStats.Armour<<ONE_FIXED_SHIFT;
+			sbPtr->SBDamageBlock.Health=NpcData->StartingStats.Health*AlienDynamicHealthScale;
+			sbPtr->SBDamageBlock.Armour=NpcData->StartingStats.Armour*AlienDynamicHealthScale;
 			sbPtr->SBDamageBlock.SB_H_flags=NpcData->StartingStats.SB_H_flags;
 		}
 

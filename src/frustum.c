@@ -57,6 +57,42 @@ void (*GouraudTexturedPolygon_ClipWithNegativeY)(void);
 void (*GouraudTexturedPolygon_ClipWithPositiveX)(void);
 
 /* FRUSTRUM TESTS */
+/* Widescreen (web port): how much wider/taller than a 4:3 view the frustum is,
+   in fixed point. 4:3 gives ONE_FIXED for both. */
+int FrustumXScale = ONE_FIXED;
+int FrustumYScale = ONE_FIXED;
+
+void SetViewAspect(int width, int height)
+{
+	/* ratio of this screen's aspect to 4:3 */
+	int ratio;
+	if (width <= 0 || height <= 0) return;
+	ratio = (int)(((long long)width * 3 * ONE_FIXED) / ((long long)height * 4));
+	if (ratio >= ONE_FIXED)
+	{
+		/* wider than 4:3: keep the vertical view, show more at the sides */
+		FrustumXScale = ratio;
+		FrustumYScale = ONE_FIXED;
+	}
+	else
+	{
+		/* taller than 4:3: keep the horizontal view, show more above and below */
+		FrustumXScale = ONE_FIXED;
+		FrustumYScale = DIV_FIXED(ONE_FIXED, ratio);
+	}
+}
+
+/* projection for a view 'extent' pixels across, with the original divisor
+   (2 for the normal view, 4 for the alien's wide view) */
+int AspectProjX(int extent, int divisor)
+{
+	return DIV_FIXED(extent/divisor, FrustumXScale);
+}
+int AspectProjY(int extent, int divisor)
+{
+	return DIV_FIXED(extent/divisor, FrustumYScale);
+}
+
 int (*ObjectWithinFrustrum)(DISPLAYBLOCK *dbPtr);
 int (*ObjectCompletelyWithinFrustrum)(DISPLAYBLOCK *dbPtr);
 int (*VertexWithinFrustrum)(RENDERVERTEX *vertexPtr);
@@ -172,10 +208,14 @@ clipping fns for different polygon types with the minimum of fuss */
 #define ZCLIPPINGVALUE 4
 //64
 #define Clip_Z_Test(v) (ZCLIPPINGVALUE <= (v)->Z) 
-#define Clip_NX_Test(v) (-(v)->X <= (v)->Z)
-#define Clip_PX_Test(v) ((v)->X <= (v)->Z)
-#define Clip_NY_Test(v) (-(v)->Y <= (v)->Z)
-#define Clip_PY_Test(v) ((v)->Y <= (v)->Z)	  
+/* The X and Y planes are scaled by the screen aspect (see SetViewAspect):
+   at 4:3 they are the original x = +-z and y = +-z planes. */
+#define FRUSTUM_NX (FrustumXScale)
+#define FRUSTUM_NY (FrustumYScale)
+#define Clip_NX_Test(v) (-(v)->X <= MUL_FIXED((v)->Z,FRUSTUM_NX))
+#define Clip_PX_Test(v) ((v)->X <= MUL_FIXED((v)->Z,FRUSTUM_NX))
+#define Clip_NY_Test(v) (-(v)->Y <= MUL_FIXED((v)->Z,FRUSTUM_NY))
+#define Clip_PY_Test(v) ((v)->Y <= MUL_FIXED((v)->Z,FRUSTUM_NY))
 
 
 #define Clip_LoopStart(b) \
@@ -226,15 +266,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(curVertexPtr->Z + curVertexPtr->X), \
-				-(nextVertexPtr->X-curVertexPtr->X) - (nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((-MUL_FIXED(FRUSTUM_NX,curVertexPtr->Z) - curVertexPtr->X), ((nextVertexPtr->X-curVertexPtr->X) + MUL_FIXED(FRUSTUM_NX,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
 			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
-			outputVerticesPtr->Z = -outputVerticesPtr->X; \
-			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y);
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_PX_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -242,15 +278,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(curVertexPtr->Z - curVertexPtr->X), \
-				(nextVertexPtr->X-curVertexPtr->X) - (nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((MUL_FIXED(FRUSTUM_NX,curVertexPtr->Z) - curVertexPtr->X), ((nextVertexPtr->X-curVertexPtr->X) - MUL_FIXED(FRUSTUM_NX,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
 			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
-			outputVerticesPtr->Z = outputVerticesPtr->X; \
-			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y);
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_NY_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -258,15 +290,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(curVertexPtr->Z + curVertexPtr->Y), \
-				-(nextVertexPtr->Y-curVertexPtr->Y) - (nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((-MUL_FIXED(FRUSTUM_NY,curVertexPtr->Z) - curVertexPtr->Y), ((nextVertexPtr->Y-curVertexPtr->Y) + MUL_FIXED(FRUSTUM_NY,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
-			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z); \
-			outputVerticesPtr->Y = -(outputVerticesPtr->Z); \
-			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X);
+			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_PY_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -274,15 +302,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(curVertexPtr->Z - curVertexPtr->Y), \
-				(nextVertexPtr->Y-curVertexPtr->Y) - (nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((MUL_FIXED(FRUSTUM_NY,curVertexPtr->Z) - curVertexPtr->Y), ((nextVertexPtr->Y-curVertexPtr->Y) - MUL_FIXED(FRUSTUM_NY,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
-			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z); \
-			outputVerticesPtr->Y = (outputVerticesPtr->Z); \
-			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X);
+			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_OutputUV \
 			outputVerticesPtr->U = curVertexPtr->U + MUL_FIXED(lambda,nextVertexPtr->U-curVertexPtr->U); \
@@ -312,25 +336,23 @@ clipping fns for different polygon types with the minimum of fuss */
 
 /* Wide screen versions of clip macros */
 
-#define Clip_Wide_NX_Test(v) (-(v)->X <= (v)->Z*2)
-#define Clip_Wide_PX_Test(v) ((v)->X <= (v)->Z*2)
-#define Clip_Wide_NY_Test(v) (-(v)->Y <= (v)->Z*2)
-#define Clip_Wide_PY_Test(v) ((v)->Y <= (v)->Z*2)	  
+#define FRUSTUM_WIDE_NX (2*FrustumXScale)
+#define FRUSTUM_WIDE_NY (2*FrustumYScale)
+#define Clip_Wide_NX_Test(v) (-(v)->X <= MUL_FIXED((v)->Z,FRUSTUM_WIDE_NX))
+#define Clip_Wide_PX_Test(v) ((v)->X <= MUL_FIXED((v)->Z,FRUSTUM_WIDE_NX))
+#define Clip_Wide_NY_Test(v) (-(v)->Y <= MUL_FIXED((v)->Z,FRUSTUM_WIDE_NY))
+#define Clip_Wide_PY_Test(v) ((v)->Y <= MUL_FIXED((v)->Z,FRUSTUM_WIDE_NY))
 #define Clip_Wide_NX_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
 		if (nextVertexInside != curVertexInside) \
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(-2*curVertexPtr->Z - curVertexPtr->X), \
-				(nextVertexPtr->X-curVertexPtr->X) - (-2)*(nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((-MUL_FIXED(FRUSTUM_WIDE_NX,curVertexPtr->Z) - curVertexPtr->X), ((nextVertexPtr->X-curVertexPtr->X) + MUL_FIXED(FRUSTUM_WIDE_NX,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
 			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
-			outputVerticesPtr->Z = -outputVerticesPtr->X/2; \
-			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y);
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_Wide_PX_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -338,15 +360,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(2*curVertexPtr->Z - curVertexPtr->X), \
-				(nextVertexPtr->X-curVertexPtr->X) - 2*(nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((MUL_FIXED(FRUSTUM_WIDE_NX,curVertexPtr->Z) - curVertexPtr->X), ((nextVertexPtr->X-curVertexPtr->X) - MUL_FIXED(FRUSTUM_WIDE_NX,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
 			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
-			outputVerticesPtr->Z = outputVerticesPtr->X/2; \
-			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y);
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_Wide_NY_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -354,15 +372,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(2*curVertexPtr->Z + curVertexPtr->Y), \
-				-(nextVertexPtr->Y-curVertexPtr->Y) - 2*(nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((-MUL_FIXED(FRUSTUM_WIDE_NY,curVertexPtr->Z) - curVertexPtr->Y), ((nextVertexPtr->Y-curVertexPtr->Y) + MUL_FIXED(FRUSTUM_WIDE_NY,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
-			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z); \
-			outputVerticesPtr->Y = -(outputVerticesPtr->Z*2); \
-			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X);
+			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 #define Clip_Wide_PY_OutputXYZ \
 		/* if one is in, and the other is out, output a clipped vertex */ \
@@ -370,15 +384,11 @@ clipping fns for different polygon types with the minimum of fuss */
 		{ \
 			int lambda; \
  \
-			lambda = DIV_FIXED \
-			( \
-				(2*curVertexPtr->Z - curVertexPtr->Y), \
-				(nextVertexPtr->Y-curVertexPtr->Y) - 2*(nextVertexPtr->Z-curVertexPtr->Z) \
-			); \
+			lambda = DIV_FIXED((MUL_FIXED(FRUSTUM_WIDE_NY,curVertexPtr->Z) - curVertexPtr->Y), ((nextVertexPtr->Y-curVertexPtr->Y) - MUL_FIXED(FRUSTUM_WIDE_NY,nextVertexPtr->Z-curVertexPtr->Z))); \
  \
-			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z); \
-			outputVerticesPtr->Y = (outputVerticesPtr->Z*2); \
-			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X);
+			outputVerticesPtr->X = curVertexPtr->X + MUL_FIXED(lambda,nextVertexPtr->X-curVertexPtr->X); \
+			outputVerticesPtr->Y = curVertexPtr->Y + MUL_FIXED(lambda,nextVertexPtr->Y-curVertexPtr->Y); \
+			outputVerticesPtr->Z = curVertexPtr->Z + MUL_FIXED(lambda,nextVertexPtr->Z-curVertexPtr->Z);
 
 
 /*KJL**************
@@ -1056,10 +1066,16 @@ static int ObjectWithin_Norm_Frustrum(DISPLAYBLOCK *dbPtr)
 		/* scale radius by square root of 2 */
 		int radius = MUL_FIXED(92682,dbPtr->ObShapeData->shaperadius);
 
-		if ((dbPtr->ObView.vx-dbPtr->ObView.vz)<=radius)
-			if ((-dbPtr->ObView.vx-dbPtr->ObView.vz)<=radius)
-				if ((dbPtr->ObView.vy-dbPtr->ObView.vz)<=radius)
-					if ((-dbPtr->ObView.vy-dbPtr->ObView.vz)<=radius)
+		int zx = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_NX);
+		int zy = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_NY);
+		/* the planes are further apart on wide screens, so the radius test needs scaling too */
+		int rx = MUL_FIXED(radius,FRUSTUM_NX);
+		int ry = MUL_FIXED(radius,FRUSTUM_NY);
+
+		if ((dbPtr->ObView.vx-zx)<=rx)
+			if ((-dbPtr->ObView.vx-zx)<=rx)
+				if ((dbPtr->ObView.vy-zy)<=ry)
+					if ((-dbPtr->ObView.vy-zy)<=ry)
 						return 1;
 	}
 	return 0;
@@ -1072,10 +1088,15 @@ static int ObjectCompletelyWithin_Norm_Frustrum(DISPLAYBLOCK *dbPtr)
 		/* scale radius by square root of 2 */
 		int radius = MUL_FIXED(92682,dbPtr->ObShapeData->shaperadius);
 
-		if ((dbPtr->ObView.vz-dbPtr->ObView.vx)>=radius)
-			if ((dbPtr->ObView.vz+dbPtr->ObView.vx)>=radius)
-				if ((dbPtr->ObView.vz-dbPtr->ObView.vy)>=radius)
-					if ((dbPtr->ObView.vz+dbPtr->ObView.vy)>=radius)
+		int zx = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_NX);
+		int zy = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_NY);
+		int rx = MUL_FIXED(radius,FRUSTUM_NX);
+		int ry = MUL_FIXED(radius,FRUSTUM_NY);
+
+		if ((zx-dbPtr->ObView.vx)>=rx)
+			if ((zx+dbPtr->ObView.vx)>=rx)
+				if ((zy-dbPtr->ObView.vy)>=ry)
+					if ((zy+dbPtr->ObView.vy)>=ry)
 						return 1;
 	}
 	return 0;
@@ -1092,10 +1113,15 @@ static int ObjectWithin_Wide_Frustrum(DISPLAYBLOCK *dbPtr)
 		/* scale radius by square root of 5 */
 		int radius = MUL_FIXED(146543,dbPtr->ObShapeData->shaperadius);
 
-		if ((dbPtr->ObView.vx-2*dbPtr->ObView.vz)<=radius)
-			if ((-dbPtr->ObView.vx-2*dbPtr->ObView.vz)<=radius)
-				if ((dbPtr->ObView.vy-2*dbPtr->ObView.vz)<=radius)
-					if ((-dbPtr->ObView.vy-2*dbPtr->ObView.vz)<=radius)
+		int zx = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_WIDE_NX);
+		int zy = MUL_FIXED(dbPtr->ObView.vz,FRUSTUM_WIDE_NY);
+		int rx = MUL_FIXED(radius,FrustumXScale);
+		int ry = MUL_FIXED(radius,FrustumYScale);
+
+		if ((dbPtr->ObView.vx-zx)<=rx)
+			if ((-dbPtr->ObView.vx-zx)<=rx)
+				if ((dbPtr->ObView.vy-zy)<=ry)
+					if ((-dbPtr->ObView.vy-zy)<=ry)
 						return 1;
 	}
 	return 0;
@@ -1121,17 +1147,21 @@ void TestVerticesWith_Norm_Frustrum(void)
 #endif
 			vertexFlag |= INSIDE_FRUSTRUM_Z_PLANE;
 		
-		if(-RotatedPts[v].vx <= RotatedPts[v].vz)
-			vertexFlag |= INSIDE_FRUSTRUM_PX_PLANE;	
-		
-		if(RotatedPts[v].vx <= RotatedPts[v].vz)
-			vertexFlag |= INSIDE_FRUSTRUM_NX_PLANE;	
-		
-		if(-RotatedPts[v].vy <= RotatedPts[v].vz)
-			vertexFlag |= INSIDE_FRUSTRUM_PY_PLANE;	
-		
-		if(RotatedPts[v].vy <= RotatedPts[v].vz)
-			vertexFlag |= INSIDE_FRUSTRUM_NY_PLANE;	
+		{
+			int zx = MUL_FIXED(RotatedPts[v].vz,FRUSTUM_NX);
+			int zy = MUL_FIXED(RotatedPts[v].vz,FRUSTUM_NY);
+			if(-RotatedPts[v].vx <= zx)
+				vertexFlag |= INSIDE_FRUSTRUM_PX_PLANE;	
+			
+			if(RotatedPts[v].vx <= zx)
+				vertexFlag |= INSIDE_FRUSTRUM_NX_PLANE;	
+			
+			if(-RotatedPts[v].vy <= zy)
+				vertexFlag |= INSIDE_FRUSTRUM_PY_PLANE;	
+			
+			if(RotatedPts[v].vy <= zy)
+				vertexFlag |= INSIDE_FRUSTRUM_NY_PLANE;	
+		}
 		
 		FrustrumFlagForVertex[v] = vertexFlag;
 	}
@@ -1149,17 +1179,21 @@ void TestVerticesWith_Wide_Frustrum(void)
 		if(ZCLIPPINGVALUE <= RotatedPts[v].vz)
 			vertexFlag |= INSIDE_FRUSTRUM_Z_PLANE;
 		
-		if(-RotatedPts[v].vx <= RotatedPts[v].vz*2)
-			vertexFlag |= INSIDE_FRUSTRUM_PX_PLANE;	
-		
-		if(RotatedPts[v].vx <= RotatedPts[v].vz*2)
-			vertexFlag |= INSIDE_FRUSTRUM_NX_PLANE;	
-		
-		if(-RotatedPts[v].vy <= RotatedPts[v].vz*2)
-			vertexFlag |= INSIDE_FRUSTRUM_PY_PLANE;	
-		
-		if(RotatedPts[v].vy <= RotatedPts[v].vz*2)
-			vertexFlag |= INSIDE_FRUSTRUM_NY_PLANE;	
+		{
+			int zx = MUL_FIXED(RotatedPts[v].vz,FRUSTUM_WIDE_NX);
+			int zy = MUL_FIXED(RotatedPts[v].vz,FRUSTUM_WIDE_NY);
+			if(-RotatedPts[v].vx <= zx)
+				vertexFlag |= INSIDE_FRUSTRUM_PX_PLANE;	
+			
+			if(RotatedPts[v].vx <= zx)
+				vertexFlag |= INSIDE_FRUSTRUM_NX_PLANE;	
+			
+			if(-RotatedPts[v].vy <= zy)
+				vertexFlag |= INSIDE_FRUSTRUM_PY_PLANE;	
+			
+			if(RotatedPts[v].vy <= zy)
+				vertexFlag |= INSIDE_FRUSTRUM_NY_PLANE;	
+		}
 		
 		FrustrumFlagForVertex[v] = vertexFlag;
 	}

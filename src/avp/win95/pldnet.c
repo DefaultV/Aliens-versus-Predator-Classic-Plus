@@ -163,6 +163,13 @@ NETGAME_GAMEDATA netGameData=
 	0,	//landingNoise:1;
 	0,	//int joiningGameStatus;
 	"", //char customLevelName[];
+	0,	//int generatorBalance;
+	0,	//int waveNumber;
+	FALSE,	//BOOL hiveRegrouping;
+	TRUE,	//BOOL coopWaveMode;
+	0,	//int waveCountdown;
+	0,	//int waveAliensLeft;
+	0,	//int waveDifficulty;
 };
 
 void SetDefaultMultiplayerConfig()
@@ -220,6 +227,10 @@ void SetDefaultMultiplayerConfig()
 	netGameData.fallingDamage=TRUE;
 	netGameData.pistolInfiniteAmmo=TRUE;
 	netGameData.specialistPistols=TRUE;
+
+	netGameData.generatorBalance=0;
+	netGameData.coopWaveMode=TRUE;
+	netGameData.waveDifficulty=0;
 }
 
 int LobbiedGame=0;
@@ -2032,6 +2043,14 @@ void AddNetMsg_GameDescription(void)
 		messagePtr->fallingDamage=netGameData.fallingDamage;
 		messagePtr->pistolInfiniteAmmo=netGameData.pistolInfiniteAmmo;
 		messagePtr->specialistPistols=netGameData.specialistPistols;
+
+		messagePtr->generatorBalance=(unsigned char)min(max(netGameData.generatorBalance,0),255);
+		messagePtr->waveNumber=(unsigned short)min(max(netGameData.waveNumber,0),65535);
+		messagePtr->hiveRegrouping=netGameData.hiveRegrouping ? 1 : 0;
+		messagePtr->coopWaveMode=netGameData.coopWaveMode ? 1 : 0;
+		messagePtr->waveDifficulty=(unsigned char)min(max(netGameData.waveDifficulty,0),9);
+		messagePtr->waveCountdown=(unsigned char)min(max(netGameData.waveCountdown,0),255);
+		messagePtr->waveAliensLeft=(unsigned short)min(max(netGameData.waveAliensLeft,0),65535);
 
 		if(netGameData.myGameState==NGS_EndGameScreen)
 			messagePtr->endGame=1;
@@ -5625,6 +5644,38 @@ static void ProcessNetMsg_GameDescription(NETMESSAGE_GAMEDESCRIPTION *messagePtr
 
 		netGameData.timeForRespawn=messagePtr->timeForRespawn;
 		netGameData.pointsForRespawn=messagePtr->pointsForRespawn;
+
+		netGameData.generatorBalance=messagePtr->generatorBalance;
+		netGameData.coopWaveMode=messagePtr->coopWaveMode;
+		netGameData.waveDifficulty=messagePtr->waveDifficulty;
+		{
+			//co-op waves: the host runs them, so follow its wave state
+			int wave=messagePtr->waveNumber;
+			BOOL regrouping=messagePtr->hiveRegrouping;
+			int countdown=messagePtr->waveCountdown;
+			if(netGameData.myGameState==NGS_Playing && netGameData.gameType==NGT_Coop && wave>0)
+			{
+				if(netGameData.coopWaveMode)
+				{
+					if(countdown==0 && (wave!=netGameData.waveNumber || netGameData.waveCountdown>0))
+						NetGame_ShowWaveMessage(wave,WAVEMSG_START);
+					else if(countdown>0 && netGameData.waveCountdown==0 && wave==netGameData.waveNumber)
+						NetGame_ShowWaveMessage(wave,WAVEMSG_CLEARED);
+				}
+				else if(wave!=netGameData.waveNumber)
+				{
+					if(!regrouping) NetGame_ShowWaveMessage(wave,WAVEMSG_START);
+				}
+				else if(regrouping && !netGameData.hiveRegrouping)
+				{
+					NetGame_ShowWaveMessage(wave,WAVEMSG_REGROUP);
+				}
+			}
+			netGameData.waveNumber=wave;
+			netGameData.hiveRegrouping=regrouping;
+			netGameData.waveCountdown=countdown;
+			netGameData.waveAliensLeft=messagePtr->waveAliensLeft;
+		}
 
 		{
 			//check to if the host's elapsed time is
@@ -9656,6 +9707,10 @@ void RestartNetworkGame(int seed)
 
 
 	netGameData.lastPointsBasedRespawn=0;
+	{
+		extern void ResetCoopWaves(void);
+		ResetCoopWaves();
+	}
 
 	AvP.RestartLevel=1;
 
@@ -11434,7 +11489,107 @@ void DoMultiplayerSpecificHud()
 		RenderString(text,5,20,0xffffffff);
 		
 	}
+
+	//modern co-op: dead players wait for the wave to end
+	if(!playerStatusPtr->IsAlive && NetGame_WaveInProgress() && netGameData.myGameState==NGS_Playing)
+	{
+		RenderStringCentred(GetTextString(TEXTSTRING_MULTIPLAYER_RESPAWNAFTERWAVE_NEW),ScreenDescriptorBlock.SDB_Width/2,ScreenDescriptorBlock.SDB_Height-40,0xffffffff);
+	}
+
+	//show the co-op wave
+	if(netGameData.gameType==NGT_Coop && netGameData.coopWaveMode)
+	{
+		int y = (netGameData.timeLimit>0) ? 40 : 20;
+		text[0]=0;
+		if(netGameData.waveCountdown>0)
+			sprintf(text,"%s : %d",GetTextString(TEXTSTRING_MULTIPLAYER_NEXTWAVEIN_NEW),netGameData.waveCountdown);
+		else if(netGameData.waveNumber>0)
+			sprintf(text,"%s %d : %d %s",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),netGameData.waveNumber,netGameData.waveAliensLeft,GetTextString(TEXTSTRING_MULTIPLAYER_ALIENSLEFT_NEW));
+		if(text[0]) RenderString(text,5,y,0xffffffff);
+	}
+	else if(netGameData.gameType==NGT_Coop && netGameData.waveNumber>0)
+	{
+		int y = (netGameData.timeLimit>0) ? 40 : 20;
+		if(netGameData.hiveRegrouping)
+			sprintf(text,"%s : %d (%s)",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),netGameData.waveNumber,GetTextString(TEXTSTRING_MULTIPLAYER_HIVEREGROUPING_NEW));
+		else
+			sprintf(text,"%s : %d",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),netGameData.waveNumber);
+		RenderString(text,5,y,0xffffffff);
+	}
 	
+}
+
+/* Modern co-op: a wave is being fought (dead players wait for it to end) */
+int NetGame_WaveInProgress(void)
+{
+	return (NetGame_ModernCoopWaves() && netGameData.waveNumber>0 && netGameData.waveCountdown==0) ? 1 : 0;
+}
+
+/* players still alive; our own entry in playerData isn't kept up to date, so ask the player */
+int NetGame_CountLivingPlayers(void)
+{
+	int i, count=0;
+	for(i=0;i<NET_MAXPLAYERS;i++)
+	{
+		if(!netGameData.playerData[i].playerId) continue;
+		if(netGameData.playerData[i].playerId==AVPDPNetID)
+		{
+			PLAYER_STATUS *psPtr = (PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
+			if(psPtr->IsAlive) count++;
+		}
+		else if(netGameData.playerData[i].playerAlive)
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
+int NetGame_ModernCoopWaves(void)
+{
+	return (AvP.Network!=I_No_Network && netGameData.gameType==NGT_Coop && netGameData.coopWaveMode) ? 1 : 0;
+}
+
+void NetGame_ShowWaveMessage(int wave, int kind)
+{
+	if(kind==WAVEMSG_REGROUP)
+		sprintf(OnScreenMessageBuffer,"%s",GetTextString(TEXTSTRING_MULTIPLAYER_HIVEREGROUPING_NEW));
+	else if(kind==WAVEMSG_CLEARED)
+		sprintf(OnScreenMessageBuffer,"%s %d %s",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),wave,GetTextString(TEXTSTRING_MULTIPLAYER_WAVECLEARED_NEW));
+	else
+		sprintf(OnScreenMessageBuffer,"%s %d",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),wave);
+	NewOnScreenMessage(OnScreenMessageBuffer);
+}
+
+/* Called by the AI server (host) each frame from DoHive, after the hive state
+   has been updated. Each attack phase of the hive counts as one wave. */
+void NetGame_UpdateHiveWave(void)
+{
+	BOOL regrouping;
+
+	if(netGameData.gameType!=NGT_Coop || netGameData.coopWaveMode) return;
+	if(netGameData.myGameState!=NGS_Playing) return;
+	//no generators, no waves
+	if(NPCHive.numGenerators<=0 || NPCHive.generatorNPCsPerMinute<=0) return;
+
+	regrouping = (NPCHive.currentState==HS_Regroup);
+	if(netGameData.waveNumber==0)
+	{
+		netGameData.waveNumber=1;
+		netGameData.hiveRegrouping=regrouping;
+		NetGame_ShowWaveMessage(1,regrouping ? WAVEMSG_REGROUP : WAVEMSG_START);
+	}
+	else if(netGameData.hiveRegrouping && !regrouping)
+	{
+		netGameData.waveNumber++;
+		netGameData.hiveRegrouping=FALSE;
+		NetGame_ShowWaveMessage(netGameData.waveNumber,WAVEMSG_START);
+	}
+	else if(regrouping && !netGameData.hiveRegrouping)
+	{
+		netGameData.hiveRegrouping=TRUE;
+		NetGame_ShowWaveMessage(netGameData.waveNumber,WAVEMSG_REGROUP);
+	}
 }
 
 
@@ -11461,7 +11616,7 @@ void GetNextMultiplayerObservedPlayer()
 		for(next_index=cur_index+1;count<NET_MAXPLAYERS;next_index++,count++)
 		{
 			if(next_index==NET_MAXPLAYERS) next_index=0;
-			if(netGameData.playerData[next_index].playerId)
+			if(netGameData.playerData[next_index].playerId && netGameData.playerData[next_index].playerId!=AVPDPNetID)
 			{
 				if(netGameData.playerData[next_index].playerAlive)
 				{

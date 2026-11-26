@@ -18,6 +18,13 @@ enum FrustrumType
 
 extern void SetFrustrumType(enum FrustrumType frustrumType);
 
+/* widescreen support */
+extern int FrustumXScale;
+extern int FrustumYScale;
+extern void SetViewAspect(int width, int height);
+extern int AspectProjX(int extent, int divisor);
+extern int AspectProjY(int extent, int divisor);
+
 /* GOURAUD POLYGON CLIPPING */
 extern void GouraudPolygon_ClipWithZ(void);
 extern void (*GouraudPolygon_ClipWithNegativeX)(void);

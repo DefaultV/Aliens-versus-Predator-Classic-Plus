@@ -405,15 +405,15 @@ void MaintainHUD(void)
 						AlienTongueOffset = 0;
 				}				
 				SetFrustrumType(FRUSTRUM_TYPE_NORMAL);
-				Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/2;
-				Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/2;
+				Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,2);
+				Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,2);
 	
 				HandleAlienWeapon();
 				HandleAlienOVision();
 
 				SetFrustrumType(FRUSTRUM_TYPE_WIDE);
-				Global_VDB_Ptr->VDB_ProjX = (Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft)/4;
-				Global_VDB_Ptr->VDB_ProjY = (Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp)/4;
+				Global_VDB_Ptr->VDB_ProjX = AspectProjX(Global_VDB_Ptr->VDB_ClipRight - Global_VDB_Ptr->VDB_ClipLeft,4);
+				Global_VDB_Ptr->VDB_ProjY = AspectProjY(Global_VDB_Ptr->VDB_ClipDown - Global_VDB_Ptr->VDB_ClipUp,4);
 							
 				CheckWireFrameMode(0);
 

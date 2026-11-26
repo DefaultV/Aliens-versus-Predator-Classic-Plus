@@ -278,6 +278,7 @@ extern "C"
 {
 	extern BOOL Current_Level_Requires_Mirror_Image();
     extern int AllowGoldWeapons;
+    extern int NetGame_ModernCoopWaves(void);
 };
 
 void InitNPCs(RIFFHANDLE h)
@@ -357,6 +358,13 @@ void InitNPCs(RIFFHANDLE h)
 		Load_HNPC[HNPC_Alien]=TRUE;
 		Load_HNPC[HNPC_Predator]=TRUE;
 		Load_HNPC[HNPC_Marine]=TRUE;
+
+		/* modern co-op waves can spawn predaliens and praetorians on any level */
+		if(NetGame_ModernCoopWaves())
+		{
+			Load_HNPC[HNPC_PredAlien]=TRUE;
+			Load_HNPC[HNPC_Pretorian]=TRUE;
+		}
 	}
 	
 	

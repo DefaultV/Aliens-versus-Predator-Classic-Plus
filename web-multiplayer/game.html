@@ -4,10 +4,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aliens versus Predator Classic</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #080909; color: #ddd; font: 16px system-ui; }
-  body { display: grid; align-content: center; justify-items: center; gap: .5rem; }
-  canvas { display: block; width: min(100vw, calc((100vh - 3rem) * 4 / 3)); height: auto; outline: none; }
-  p { margin: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #080909; color: #ddd; font: 14px system-ui; }
+  /* The game follows the canvas size, so it fills the page at any aspect ratio. */
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none; }
+  #status {
+    position: fixed; left: 50%; bottom: .5rem; transform: translateX(-50%);
+    margin: 0; padding: .25rem .75rem; border-radius: .25rem;
+    background: rgb(0 0 0 / .6); pointer-events: none; transition: opacity .4s;
+  }
+  #status.quiet { opacity: 0; }
 </style>
 <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="Aliens versus Predator game"></canvas>
 <p id="status" role="status">Loading game data…</p>
@@ -24,7 +29,10 @@
     },
     onAbort(reason) { statusLine.textContent = 'Game stopped: ' + reason; }
   };
+  let statusTimer = 0;
   function releaseMouse() {
+    clearTimeout(statusTimer);
+    statusLine.classList.remove('quiet');
     Module.avpCursorLook = false;
     statusLine.textContent = 'Click the game to use mouse look';
   }
@@ -45,7 +53,11 @@
   document.addEventListener('pointerlockerror', cursorLook);
   document.addEventListener('pointerlockchange', () => {
     releaseMouse();
-    if (document.pointerLockElement === canvas) statusLine.textContent = 'Mouse captured · Esc to release';
+    if (document.pointerLockElement === canvas) {
+      statusLine.textContent = 'Mouse captured · Esc to release';
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => statusLine.classList.add('quiet'), 2500);
+    }
   });
   window.addEventListener('blur', releaseMouse);
   window.addEventListener('keydown', event => {

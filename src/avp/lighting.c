@@ -134,7 +134,7 @@ void AddLightingEffectToObject(DISPLAYBLOCK *objectPtr, enum LIGHTING_EFFECTS_ID
 			/* lightblock light type */
 			lightPtr->LightType = LightType_PerVertex;
 			/* range */
-			lightPtr->LightRange = 10000; /* ? */
+			lightPtr->LightRange = 25000; /* web port: 2.5x the original 10000 */
 
 			lightPtr->RedScale=255*256;
 			lightPtr->GreenScale=200*256;

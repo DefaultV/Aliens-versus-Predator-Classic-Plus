@@ -62,6 +62,119 @@ PLAYER_INPUT_CONFIGURATION AlienInputSecondaryConfig;
 
 
 #if 1 // English
+/* Modern layout (web port): WASD + mouse, E to use, Space jump,
+   C crouch, mouse wheel switches weapons, F for vision modes, T/Y to chat.
+   The original arrow-key layout is kept below, disabled. */
+PLAYER_INPUT_CONFIGURATION DefaultMarineInputPrimaryConfig =
+{
+	KEY_W,				// Forward;
+	KEY_S,				// Backward;
+	KEY_LEFT, 			// Left (turn);
+	KEY_RIGHT, 			// Right (turn);
+
+	KEY_RIGHTALT,		// Strafe;
+	KEY_A,	 			// StrafeLeft;
+	KEY_D,	 			// StrafeRight;
+
+	KEY_PAGEUP, 		// LookUp;
+	KEY_PAGEDOWN, 		// LookDown;
+	KEY_END,			// CentreView;
+
+	KEY_LEFTSHIFT,		// Walk;
+	KEY_C, 				// Crouch (not Ctrl: Ctrl+W closes the browser tab);
+	KEY_SPACE,			// Jump;
+
+	KEY_E,				// Operate;
+
+	KEY_LMOUSE, 		// FirePrimaryWeapon;
+	KEY_RMOUSE, 		// FireSecondaryWeapon;
+
+    {KEY_MOUSEWHEELDOWN},	// NextWeapon;
+    {KEY_MOUSEWHEELUP},	// PreviousWeapon;
+    {KEY_Q},			// FlashbackWeapon;
+
+    {KEY_F},	  		// ImageIntensifier;
+    {KEY_G},    		// ThrowFlare;
+    {KEY_X},  			// Jetpack;
+    {KEY_V},			// Taunt
+    {KEY_F1},			// MessageHistory
+    {KEY_T},			// Say
+    {KEY_Y},			// SpeciesSay
+    {KEY_TAB}			// ShowScores
+};
+PLAYER_INPUT_CONFIGURATION DefaultPredatorInputPrimaryConfig =
+{
+	KEY_W,				// Forward;
+	KEY_S,				// Backward;
+	KEY_LEFT, 			// Left (turn);
+	KEY_RIGHT, 			// Right (turn);
+
+	KEY_RIGHTALT,		// Strafe;
+	KEY_A,	 			// StrafeLeft;
+	KEY_D,	 			// StrafeRight;
+
+	KEY_PAGEUP, 		// LookUp;
+	KEY_PAGEDOWN, 		// LookDown;
+	KEY_END,			// CentreView;
+
+	KEY_LEFTSHIFT,		// Walk;
+	KEY_C, 				// Crouch (not Ctrl: Ctrl+W closes the browser tab);
+	KEY_SPACE,			// Jump;
+
+	KEY_E,				// Operate;
+
+	KEY_LMOUSE, 		// FirePrimaryWeapon;
+	KEY_RMOUSE, 		// FireSecondaryWeapon;
+	
+    {KEY_MOUSEWHEELDOWN},	// NextWeapon;
+    {KEY_MOUSEWHEELUP},	// PreviousWeapon;
+    {KEY_Q},			// FlashbackWeapon;
+	
+    {KEY_R},	 		// Cloak;
+    {KEY_F},	 		// CycleVisionMode;
+    {KEY_Z},			// ZoomIn;
+    {KEY_X},			// ZoomOut;
+    {KEY_G},  			// GrapplingHook
+    {KEY_B},			// RecallDisk
+    {KEY_V},			// Taunt
+    {KEY_F1},			// MessageHistory
+    KEY_T,				// Say
+    KEY_Y,				// SpeciesSay
+    KEY_TAB				// ShowScores
+};
+
+PLAYER_INPUT_CONFIGURATION DefaultAlienInputPrimaryConfig =
+{
+	KEY_W,				// Forward;
+	KEY_S,				// Backward;
+	KEY_LEFT, 			// Left (turn);
+	KEY_RIGHT, 			// Right (turn);
+
+	KEY_RIGHTALT,		// Strafe;
+	KEY_A,	 			// StrafeLeft;
+	KEY_D,	 			// StrafeRight;
+
+	KEY_PAGEUP, 		// LookUp;
+	KEY_PAGEDOWN, 		// LookDown;
+	KEY_END,			// CentreView;
+
+	KEY_LEFTSHIFT,		// Walk;
+	KEY_C, 				// Crouch (not Ctrl: Ctrl+W closes the browser tab);
+	KEY_SPACE,			// Jump;
+
+	KEY_E,				// Operate;
+
+	KEY_LMOUSE, 		// FirePrimaryWeapon;
+	KEY_RMOUSE, 		// FireSecondaryWeapon;
+
+    {KEY_F},			// AlternateVision;
+    {KEY_V},			// Taunt;
+    {KEY_F1},			// MessageHistory
+    {KEY_T},			// Say
+    {KEY_Y},			// SpeciesSay
+    {KEY_TAB}			// ShowScores
+};
+#elif 0 // English (original layout)
 PLAYER_INPUT_CONFIGURATION DefaultMarineInputPrimaryConfig =
 {
 	KEY_UP,				// Forward;
@@ -614,8 +727,8 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputPrimaryConfig =
 #endif
 PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 {
-	KEY_VOID,			// Forward;
-	KEY_VOID,			// Backward;
+	KEY_UP,				// Forward;
+	KEY_DOWN,			// Backward;
 	KEY_VOID, 			// Left;
 	KEY_VOID, 			// Right;
 
@@ -636,8 +749,8 @@ PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 	KEY_NUMPAD0, 		// FirePrimaryWeapon;
 	KEY_NUMPADDEL, 		// FireSecondaryWeapon;
 
-    {KEY_MOUSEWHEELUP},  	// NextWeapon;
-    {KEY_MOUSEWHEELDOWN},	// PreviousWeapon;
+    {KEY_RBRACKET},  	// NextWeapon;
+    {KEY_LBRACKET},		// PreviousWeapon;
     {KEY_VOID},			// FlashbackWeapon;
 
     {KEY_VOID},			// ImageIntensifier;
@@ -656,8 +769,8 @@ PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 
 PLAYER_INPUT_CONFIGURATION DefaultPredatorInputSecondaryConfig =
 {
-	KEY_VOID,			// Forward;
-	KEY_VOID,			// Backward;
+	KEY_UP,				// Forward;
+	KEY_DOWN,			// Backward;
 	KEY_VOID, 			// Left;
 	KEY_VOID, 			// Right;
 
@@ -678,14 +791,14 @@ PLAYER_INPUT_CONFIGURATION DefaultPredatorInputSecondaryConfig =
 	KEY_NUMPAD0, 		// FirePrimaryWeapon;
 	KEY_NUMPADDEL, 		// FireSecondaryWeapon;
 
-    {KEY_VOID},			// NextWeapon;
-    {KEY_VOID}, 		// PreviousWeapon;
+    {KEY_RBRACKET},		// NextWeapon;
+    {KEY_LBRACKET}, 	// PreviousWeapon;
     {KEY_VOID},			// FlashbackWeapon;
 	
     {KEY_VOID},	 		// Cloak;
     {KEY_VOID},	 		// CycleVisionMode;
-    {KEY_MOUSEWHEELUP},	// ZoomIn;
-    {KEY_MOUSEWHEELDOWN},	// ZoomOut;
+    {KEY_NUMPADADD},	// ZoomIn;
+    {KEY_NUMPADSUB},	// ZoomOut;
     {KEY_VOID},	 		// GrapplingHook;
     {KEY_VOID},			// RecallDisk
     {KEY_VOID},			// Taunt
@@ -699,8 +812,8 @@ PLAYER_INPUT_CONFIGURATION DefaultPredatorInputSecondaryConfig =
 
 PLAYER_INPUT_CONFIGURATION DefaultAlienInputSecondaryConfig =
 {
-	KEY_VOID,				// Forward;
-	KEY_VOID,			// Backward;
+	KEY_UP,				// Forward;
+	KEY_DOWN,			// Backward;
 	KEY_VOID, 		// Left;
 	KEY_VOID, 		// Right;
 
@@ -713,7 +826,7 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputSecondaryConfig =
 	KEY_NUMPAD5,		// CentreView;
 
 	KEY_VOID,			// Walk;
-	KEY_VOID, 			// Crouch;
+	KEY_VOID, 		// Crouch;
 	KEY_MMOUSE,			// Jump;
 
 	KEY_CR,				// Operate;

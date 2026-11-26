@@ -119,6 +119,33 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_MAINMENU_EXITGAME_HELP_NEW: return "Exit the game.";
 			case TEXTSTRING_MAINMENU_CREDITS_NEW: return "Credits";
 			case TEXTSTRING_MAINMENU_CREDITS_HELP_NEW: return "View the credits.";
+			case TEXTSTRING_MULTIPLAYER_GENERATORBALANCE_NEW: return "Adaptive alien spawns";
+			case TEXTSTRING_MULTIPLAYER_GENERATORBALANCE_UNITS_NEW: return "kills per death";
+			case TEXTSTRING_MULTIPLAYER_GENERATORBALANCE_OFF_NEW: return "Off";
+			case TEXTSTRING_MPHELP_GENERATORBALANCE_NEW: return "With AI aliens, the host speeds up or slows down alien spawning to match how the players are doing. The number is how many alien kills one player death counts as.";
+			case TEXTSTRING_MULTIPLAYER_WAVE_NEW: return "Wave";
+			case TEXTSTRING_MULTIPLAYER_HIVEREGROUPING_NEW: return "The aliens are regrouping";
+			case TEXTSTRING_MULTIPLAYER_COOPWAVES_NEW: return "Co-op alien waves";
+			case TEXTSTRING_MULTIPLAYER_COOPWAVES_CLASSIC_NEW: return "Classic";
+			case TEXTSTRING_MULTIPLAYER_COOPWAVES_MODERN_NEW: return "Modern";
+			case TEXTSTRING_MPHELP_COOPWAVES_NEW: return "Classic: aliens trickle in from the level's generators. Modern: endless waves, each bigger than the last, with predaliens and praetorians joining in later waves.";
+			case TEXTSTRING_MULTIPLAYER_WAVECLEARED_NEW: return "cleared";
+			case TEXTSTRING_MULTIPLAYER_ALIENSLEFT_NEW: return "aliens left";
+			case TEXTSTRING_MULTIPLAYER_NEXTWAVEIN_NEW: return "Next wave in";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_NEW: return "Wave difficulty";
+			case TEXTSTRING_MULTIPLAYER_RESPAWNAFTERWAVE_NEW: return "You respawn when this wave is cleared. Press Use to watch another player.";
+			case TEXTSTRING_MULTIPLAYER_TEAMWIPED_NEW: return "Everyone is down. Game over at wave";
+			case TEXTSTRING_MPHELP_WAVEDIFFICULTY_NEW: return "Modern waves only. 1 is normal. Higher values multiply the wave size, spawn speed, number of aliens alive at once, alien health and the chance of predaliens and praetorians.";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_1_NEW: return "1";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_2_NEW: return "2";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_3_NEW: return "3";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_4_NEW: return "4";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_5_NEW: return "5";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_6_NEW: return "6";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_7_NEW: return "7";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_8_NEW: return "8";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_9_NEW: return "9";
+			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_10_NEW: return "10";
 			default: break;
 		}
 	}
