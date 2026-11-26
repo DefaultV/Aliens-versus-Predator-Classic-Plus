@@ -238,6 +238,30 @@ static const char* MultiplayerConfigurationName=0; //ditto
 
 extern int DebuggingCommandsActive;
 
+#if EMSCRIPTEN
+/* web: no profile screen. Use the newest saved profile, or make one called
+   "Player", and go straight to the main menu. */
+static void AutoSelectUserProfile(void)
+{
+	extern void ExamineSavedUserProfiles(void);
+	extern int NumberOfUserProfiles(void);
+	int i;
+
+	InitialiseGammaSettings(128);
+	ExamineSavedUserProfiles();
+	/* entry 0 is the "New Profile" placeholder; saved profiles follow it */
+	UserProfileNumber = (NumberOfUserProfiles() > 0) ? 1 : 0;
+	UserProfilePtr = GetFirstUserProfile();
+	for (i=0; i<UserProfileNumber; i++)
+		UserProfilePtr = GetNextUserProfile();
+	if (UserProfileNumber == 0)
+	{
+		strcpy(UserProfilePtr->Name, "Player");
+	}
+	/* SetupNewMenu(AVPMENU_MAIN) loads the settings from it and saves it */
+}
+#endif
+
 int AvP_MainMenus_Init(void)
 {
 	#if 0
@@ -308,7 +332,12 @@ int AvP_MainMenus_Init(void)
 	{
 		if (UserProfileNumber==-1)
 		{
+#if EMSCRIPTEN
+			AutoSelectUserProfile();
+			SetupNewMenu(AVPMENU_MAIN);
+#else
 			SetupNewMenu(AVPMENU_USERPROFILESELECT);
+#endif
 		}
 		else
 		{
@@ -464,7 +493,12 @@ int AvP_MainMenus(void)
 	{
 		if (UserProfileNumber==-1)
 		{
+#if EMSCRIPTEN
+			AutoSelectUserProfile();
+			SetupNewMenu(AVPMENU_MAIN);
+#else
 			SetupNewMenu(AVPMENU_USERPROFILESELECT);
+#endif
 		}
 		else
 		{
@@ -803,7 +837,12 @@ extern void AvP_UpdateMenus(void)
 		if(retval==AVPMENU_MULTIPLAYER_CONFIG_JOIN)
 		{
 			//successfully joined
+#if EMSCRIPTEN
+			/* web: skip the host's settings, just pick a species */
+			SetupNewMenu(AVPMENU_MULTIPLAYER_SPECIES_JOIN);
+#else
 			SetupNewMenu(AVPMENU_MULTIPLAYER_CONFIG_JOIN);
+#endif
 		}
 	}
 	else if (AvPMenus.CurrentMenu == AVPMENU_MULTIPLAYERSELECTSESSION)
@@ -2355,6 +2394,10 @@ static void ActUponUsersInput(void)
 			//if (AvPMenus.CurrentMenu == AVPMENU_MULTIPLAYERJOINGAME2)
 			switch(AvPMenus.CurrentMenu)
 			{
+#if EMSCRIPTEN
+				/* web: species select is the first screen after joining, so leaving it leaves the game */
+				case AVPMENU_MULTIPLAYER_SPECIES_JOIN:
+#endif
 				case AVPMENU_MULTIPLAYER_CONFIG_JOIN:
 				{
 					AddNetMsg_PlayerLeaving();
