@@ -4,8 +4,8 @@ if ($ListenAddress.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNe
     $ListenAddress.Equals([System.Net.IPAddress]::Any)) {
     throw 'Choose the IPv4 address of the interface players will connect to.'
 }
+# serve.js runs the game and the multiplayer relay on one port
 $gameUrl = "http://${ListenAddress}:8788/"
-$relayHealth = "http://${ListenAddress}:8080/health"
 $node = (Get-Command node).Source
 foreach ($file in 'index.html','avp.js','assets.js','avp.wasm','avp.data') {
     if (!(Test-Path (Join-Path $PSScriptRoot "build-web/$file") -PathType Leaf)) {
@@ -26,10 +26,6 @@ function Start-AvpService($script, $url, $expected, $bind, $option = '') {
     }
     throw "Could not start $script at $url"
 }
-Start-AvpService 'relay.js' 'http://127.0.0.1:8080/health' 'avp relay ready' '127.0.0.1'
-if (!$ListenAddress.Equals([System.Net.IPAddress]::Loopback)) {
-    Start-AvpService 'relay.js' $relayHealth 'avp relay ready' $ListenAddress '--forward-local'
-}
-Start-AvpService 'serve.js' $gameUrl '<title>Aliens versus Predator Classic</title>' $ListenAddress
+Start-AvpService 'serve.js' "${gameUrl}health" 'avp ready' $ListenAddress
 Write-Output "Open $gameUrl on each player's browser."
 Start-Process $gameUrl

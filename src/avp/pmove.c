@@ -1713,7 +1713,7 @@ void ThrowAFlare(void)
 		{
 			if (ActiveStBlockList[sbIndex]->I_SBtype == I_BehaviourFlareGrenade) flaresActive++;
 		}
-		maxFlares = 12;
+		maxFlares = 6;
 	}
 	
 	if (flaresActive<maxFlares)

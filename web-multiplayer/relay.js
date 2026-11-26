@@ -12,17 +12,9 @@ let nextRoomId = 1;
 let nextPlayerId = 101;
 const OPEN = 1;
 
-const server = http.createServer((request, response) => {
-  if (request.url === '/health') {
-    response.writeHead(200, { 'content-type': 'text/plain' });
-    response.end('avp relay ready\n');
-    return;
-  }
-  response.writeHead(404);
-  response.end();
-});
-
-server.on('upgrade', (request, socket, head) => {
+// Accept a WebSocket upgrade for /avp. Any other upgrade is refused.
+// Works with the node:http 'upgrade' event in both Node and Bun.
+function handleUpgrade(request, socket, head) {
   const protocols = String(request.headers['sec-websocket-protocol'] || '').split(',').map((p) => p.trim());
   const key = request.headers['sec-websocket-key'];
   if (request.url !== '/avp' || !key || !protocols.includes('avp-v1')) {
@@ -44,7 +36,16 @@ server.on('upgrade', (request, socket, head) => {
   socket.on('end', () => removeClient(client));
   socket.on('error', () => removeClient(client));
   if (head && head.length) receiveFrames(client, head);
-});
+}
+
+// Add the relay to an existing HTTP server (serve.js uses this to put the
+// game and the relay on one port).
+function attach(server) {
+  server.on('upgrade', handleUpgrade);
+  return server;
+}
+
+module.exports = { attach, handleUpgrade };
 
 function sendFrame(client, opcode, payload) {
   if (client.readyState !== OPEN) return;
@@ -260,16 +261,29 @@ function handleMessage(client, opcode, data) {
   }
 }
 
-// The LAN listener forwards to the same rooms used by localhost tabs.
-// Piping the TCP stream preserves the existing WebSocket upgrade and framing.
-const listener = process.argv[3] === '--forward-local' ? net.createServer(client => {
-  const upstream = net.connect(PORT, '127.0.0.1');
-  upstream.on('error', () => client.destroy());
-  client.on('error', () => upstream.destroy());
-  upstream.on('close', () => client.destroy());
-  client.on('close', () => upstream.destroy());
-  client.pipe(upstream).pipe(client);
-}) : server;
-listener.listen(PORT, process.argv[2] || process.env.HOST || '127.0.0.1', () => {
-  process.stdout.write(`AVP WebSocket relay listening on :${listener.address().port}\n`);
-});
+// Standalone relay: node relay.js [address] [--forward-local]
+if (require.main === module) {
+  const server = attach(http.createServer((request, response) => {
+    if (request.url === '/health') {
+      response.writeHead(200, { 'content-type': 'text/plain' });
+      response.end('avp relay ready\n');
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  }));
+
+  // The LAN listener forwards to the same rooms used by localhost tabs.
+  // Piping the TCP stream preserves the existing WebSocket upgrade and framing.
+  const listener = process.argv[3] === '--forward-local' ? net.createServer(client => {
+    const upstream = net.connect(PORT, '127.0.0.1');
+    upstream.on('error', () => client.destroy());
+    client.on('error', () => upstream.destroy());
+    upstream.on('close', () => client.destroy());
+    client.on('close', () => upstream.destroy());
+    client.pipe(upstream).pipe(client);
+  }) : server;
+  listener.listen(PORT, process.argv[2] || process.env.HOST || '127.0.0.1', () => {
+    process.stdout.write(`AVP WebSocket relay listening on :${listener.address().port}\n`);
+  });
+}

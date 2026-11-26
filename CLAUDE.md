@@ -18,12 +18,12 @@ A C/C++ source port of AvP Gold (based on the icculus Linux port). Emscripten co
 ```sh
 # Emscripten from pacman: /usr/lib/emscripten
 python3 web-multiplayer/build-game.py --emcc /usr/lib/emscripten/emcc.py web-multiplayer   # -> build-web/
-node web-multiplayer/relay.js                                    # relay on 127.0.0.1:8080
-node web-multiplayer/serve.js [address]                          # serves build-web/ on :8788
+./build-web.sh [--test] [--serve]                                # wraps the build (and tests / server)
+node web-multiplayer/serve.js [address]                          # game + relay on :8788 (also runs under bun)
 ```
 
-- The page connects to `ws://<page hostname>:8080/avp`. Always open the game at the same host the relay listens on.
-- For LAN play, also run `relay.js <lan-ip> --forward-local` and `serve.js <lan-ip>`, or run a single `relay.js 0.0.0.0`.
+- `serve.js` serves the game and the relay (WebSocket at `/avp`) on one port. The page connects to `/avp` on its own host and port.
+- For LAN play, run `serve.js 0.0.0.0` (or the LAN IP). `relay.js` still runs standalone (:8080) for a separate relay; `serve.js` reuses it via `relay.attach(server)`.
 - Tests: `npm --prefix web-multiplayer test` (relay) and `python3 web-multiplayer/test-engine.py` (session).
 - Headless testing works with playwright-core and Chromium (`--use-angle=swiftshader`). Skirmish mode runs the co-op network code offline, so it's the quickest way to test co-op changes.
 

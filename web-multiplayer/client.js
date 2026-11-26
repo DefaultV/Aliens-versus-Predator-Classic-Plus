@@ -28,8 +28,8 @@ var avpClientLibrary = {
       AvpRelay.error = '';
       try {
         if (!url) {
-          url = location.protocol === 'https:' ? 'wss://' + location.host + '/avp'
-                                               : 'ws://' + location.hostname + ':8080/avp';
+          // serve.js runs the relay on the same host and port as the game
+          url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/avp';
         }
         var socket = new WebSocket(url, 'avp-v1');
         AvpRelay.socket = socket;
