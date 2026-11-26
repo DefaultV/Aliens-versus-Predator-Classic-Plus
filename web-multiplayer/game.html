@@ -13,21 +13,79 @@
     background: rgb(0 0 0 / .6); pointer-events: none; transition: opacity .4s;
   }
   #status.quiet { opacity: 0; }
+  /* loading screen, shown until the game starts */
+  #loader {
+    position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem;
+    padding: 0 1rem; background: #080909; transition: opacity .5s;
+  }
+  #loader.done { opacity: 0; pointer-events: none; }
+  #loader h1 { margin: 0; font: 600 clamp(1.4rem, 4vw, 2.4rem) system-ui; letter-spacing: .08em; color: #e8e8e8; text-align: center; }
+  #loader .bar { width: min(28rem, 80vw); height: .6rem; border-radius: .3rem; background: #1d2121; overflow: hidden; }
+  #loader .fill { height: 100%; width: 0; background: linear-gradient(90deg, #2f7d4a, #5fd17f); transition: width .2s; }
+  #loader .fill.busy { width: 35%; animation: slide 1.2s ease-in-out infinite alternate; }
+  @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
+  #loader p { margin: 0; color: #aab; font-variant-numeric: tabular-nums; }
+  #loader.failed .fill { background: #c44; width: 100%; animation: none; margin: 0; }
 </style>
 <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="Aliens versus Predator game"></canvas>
-<p id="status" role="status">Loading game data…</p>
+<p id="status" role="status" class="quiet"></p>
+<div id="loader" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
+  <h1>Aliens versus Predator</h1>
+  <div class="bar"><div class="fill busy"></div></div>
+  <p id="loader-text">Loading…</p>
+</div>
 <script>
   const canvas = document.getElementById('canvas');
   const statusLine = document.getElementById('status');
+  const loader = document.getElementById('loader');
+  const loaderFill = loader.querySelector('.fill');
+  const loaderText = document.getElementById('loader-text');
+  const mb = bytes => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0);
+
+  // Emscripten reports progress through setStatus, e.g. "Downloading data... (1234/5678)".
+  function setLoading(text) {
+    if (loader.classList.contains('done') || loader.classList.contains('failed')) return;
+    const progress = /\((\d+)\/(\d+)\)/.exec(text || '');
+    if (progress && +progress[2] > 0) {
+      const percent = Math.min(100, 100 * progress[1] / progress[2]);
+      loaderFill.classList.remove('busy');
+      loaderFill.style.width = percent + '%';
+      loader.setAttribute('aria-valuenow', Math.round(percent));
+      loaderText.textContent = `Downloading game data · ${mb(+progress[1])} / ${mb(+progress[2])} MB`;
+    } else if (text) {
+      loaderText.textContent = text.replace(/\.\.\.$/, '…');
+    }
+  }
+  function finishLoading() {
+    loaderFill.classList.remove('busy');
+    loaderFill.style.width = '100%';
+    loader.classList.add('done');
+    setTimeout(() => loader.remove(), 600);
+  }
+
   var Module = {
+    setStatus: setLoading,
+    monitorRunDependencies(left) {
+      // data downloaded; the remaining steps are compiling the engine and unpacking files
+      if (left === 0) setLoading('Starting the game…');
+    },
     canvas,
     arguments: ['--windowed', '--nocdrom'],
     preRun: [() => { ENV.AVP_DATA = '/avp'; }],
     onRuntimeInitialized() {
+      finishLoading();
       canvas.focus();
+      statusLine.classList.remove('quiet');
       statusLine.textContent = 'Click to capture the mouse · Esc to release';
     },
-    onAbort(reason) { statusLine.textContent = 'Game stopped: ' + reason; }
+    onAbort(reason) {
+      if (!loader.classList.contains('done')) {
+        loader.classList.add('failed');
+        loaderText.textContent = 'Loading failed: ' + reason;
+      }
+      statusLine.classList.remove('quiet');
+      statusLine.textContent = 'Game stopped: ' + reason;
+    }
   };
   let statusTimer = 0;
   function releaseMouse() {
