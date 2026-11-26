@@ -150,6 +150,10 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 		}
 	}
 
+	/* web port: main menu title */
+	if (stringID == TEXTSTRING_MAINMENU_TITLE) return "Aliens vs Predator";
+	if (stringID == TEXTSTRING_MAINMENU_SUBTITLE) return "Gold Edition +";
+
 	LOCALASSERT(stringID<MAX_NO_OF_TEXTSTRINGS);
 	if (stringID < MAX_NO_OF_TEXTSTRINGS) {
 		return TextStringPtr[stringID];

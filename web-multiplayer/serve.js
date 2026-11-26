@@ -49,7 +49,18 @@ const server = http.createServer((req, res) => {
   const filename = path.join(build, file);
   fs.stat(filename, (err, stat) => {
     if (err) { res.writeHead(404).end(); return; }
-    res.writeHead(200, {'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': 'no-cache'});
+    // Browsers keep the files and revalidate each load ("no-cache"); unchanged
+    // files come back as a tiny 304 instead of the full download.
+    const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const cacheHeaders = {'ETag': etag, 'Last-Modified': stat.mtime.toUTCString(), 'Cache-Control': 'no-cache'};
+    const ifNoneMatch = req.headers['if-none-match'];
+    const ifModifiedSince = Date.parse(req.headers['if-modified-since'] || '');
+    if ((ifNoneMatch && ifNoneMatch.split(/\s*,\s*/).includes(etag)) ||
+        (!ifNoneMatch && ifModifiedSince && Math.floor(stat.mtimeMs / 1000) <= Math.floor(ifModifiedSince / 1000))) {
+      res.writeHead(304, cacheHeaders).end();
+      return;
+    }
+    res.writeHead(200, {...cacheHeaders, 'Content-Type': type, 'Content-Length': stat.size});
     if (req.method === 'HEAD') res.end();
     else {
       const stream = fs.createReadStream(filename);

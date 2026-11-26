@@ -33,7 +33,10 @@ def package_assets(data, sdk):
     mappings = [str(f) + '@/avp/' + f.relative_to(data).as_posix().lower() for f in files]
     os.chdir(str(OUTPUT))
     sys.path.insert(0, str(packager.parent))
-    sys.argv = [str(packager), 'avp.data', '--preload'] + mappings + ['--js-output=assets.js', '--no-node']
+    # --use-preload-cache keeps the data package in IndexedDB, keyed by a hash of its
+    # contents, so later page loads skip the download until the data changes.
+    sys.argv = [str(packager), 'avp.data', '--preload'] + mappings + [
+        '--js-output=assets.js', '--no-node', '--use-preload-cache', '--indexedDB-name=AVP_DATA_CACHE']
     result = runpy.run_path(str(packager))['main']()
     if result:
         raise SystemExit(result)
