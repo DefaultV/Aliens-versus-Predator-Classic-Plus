@@ -91,10 +91,10 @@ PLAYER_INPUT_CONFIGURATION DefaultMarineInputPrimaryConfig =
 
     {KEY_MOUSEWHEELDOWN},	// NextWeapon;
     {KEY_MOUSEWHEELUP},	// PreviousWeapon;
-    {KEY_Q},			// FlashbackWeapon;
+    {KEY_G},			// FlashbackWeapon;
 
     {KEY_F},	  		// ImageIntensifier;
-    {KEY_G},    		// ThrowFlare;
+    {KEY_Q},    		// ThrowFlare;
     {KEY_X},  			// Jetpack;
     {KEY_V},			// Taunt
     {KEY_F1},			// MessageHistory

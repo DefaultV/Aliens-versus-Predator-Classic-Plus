@@ -238,6 +238,59 @@ static const char* MultiplayerConfigurationName=0; //ditto
 
 extern int DebuggingCommandsActive;
 
+/* Apply a species choice from the menus (0 marine, 1 predator, 2 alien,
+   3..10 marine specialists). 'now' also changes the current character, which is
+   only right before the level starts; otherwise it takes effect at the next spawn. */
+static void SetMultiplayerSpecies(int species, BOOL now)
+{
+	NETGAME_CHARACTERTYPE type;
+	netGameData.myCharacterSubType=NGSCT_General;
+	switch (species)
+	{
+		default:
+		case 0: type = NGCT_Marine; break;
+		case 1: type = NGCT_Predator; break;
+		case 2: type = NGCT_Alien; break;
+		case 3:	//various marine subtypes
+		case 4:
+		case 5:
+		case 6:
+		case 7:
+		case 8:
+		case 9:
+		case 10:
+			type = NGCT_Marine;
+			netGameData.myCharacterSubType =(NETGAME_SPECIALISTCHARACTERTYPE) (species-2);
+			break;
+	}
+	netGameData.myNextCharacterType = type;
+	if (now)
+	{
+		netGameData.myCharacterType = type;
+		AvP.PlayerType = (type==NGCT_Predator) ? I_Predator : (type==NGCT_Alien) ? I_Alien : I_Marine;
+	}
+}
+
+#if EMSCRIPTEN
+/* web: start the level straight after joining. The player arrives without
+   having spawned and picks a species from the in-game menu. */
+static void StartJoinedMultiplayerGame(void)
+{
+	extern int MP_Species;
+
+	GetNextAllowedSpecies(&MP_Species,TRUE);
+	SetMultiplayerSpecies(MP_Species,TRUE);
+	AddNetMsg_PlayerDescription();
+	NetSendMessages();
+
+	NetGame_FirstSpawnPending = 1;
+	NetGame_AwaitingSpecies = NetGame_SpeciesChoiceAllowed();
+
+	netGameData.myStartFlag = 1;
+	StartMultiplayerLevel();
+}
+#endif
+
 #if EMSCRIPTEN
 /* web: no profile screen. Use the newest saved profile, or make one called
    "Player", and go straight to the main menu. */
@@ -757,40 +810,7 @@ extern void AvP_UpdateMenus(void)
 //				MP_LevelNumber = netGameData.levelNumber;
 				
 				GetNextAllowedSpecies(&MP_Species,TRUE);
-				netGameData.myCharacterSubType=NGSCT_General;
-				switch (MP_Species)
-				{
-					default:
-					case 0:
-						netGameData.myCharacterType = NGCT_Marine;
-						netGameData.myNextCharacterType = NGCT_Marine;
-						AvP.PlayerType = I_Marine;
-						break;
-					case 1:
-						netGameData.myCharacterType = NGCT_Predator;
-						netGameData.myNextCharacterType = NGCT_Predator;
-						AvP.PlayerType = I_Predator;
-						break;
-					case 2:
-						netGameData.myCharacterType = NGCT_Alien;
-						netGameData.myNextCharacterType = NGCT_Alien;
-						AvP.PlayerType = I_Alien;
-						break;
-
-					case 3:	//various marine subtypes
-					case 4:
-					case 5:
-					case 6:
-					case 7:
-					case 8:
-					case 9:
-					case 10:
-						netGameData.myCharacterType = NGCT_Marine;
-						netGameData.myNextCharacterType = NGCT_Marine;
-						AvP.PlayerType = I_Marine;
-						netGameData.myCharacterSubType =(NETGAME_SPECIALISTCHARACTERTYPE) (MP_Species-2);
-						break;
-				}
+				SetMultiplayerSpecies(MP_Species,TRUE);
 			}
 			AddNetMsg_PlayerDescription();
 
@@ -838,8 +858,9 @@ extern void AvP_UpdateMenus(void)
 		{
 			//successfully joined
 #if EMSCRIPTEN
-			/* web: skip the host's settings, just pick a species */
-			SetupNewMenu(AVPMENU_MULTIPLAYER_SPECIES_JOIN);
+			/* web: go straight into the level; the species is picked in-game */
+			StartJoinedMultiplayerGame();
+			return;
 #else
 			SetupNewMenu(AVPMENU_MULTIPLAYER_CONFIG_JOIN);
 #endif
@@ -1175,6 +1196,14 @@ static void SetupNewMenu(enum AVPMENU_ID menuID)
 				AvPMenus.CurrentMenu = menuID;
 				AvPMenus.MenuElements = AvPMenusData[menuID].MenuElements; // could use default
 				AvPMenus.FontToUse = AvPMenusData[menuID].FontToUse;
+				if (NetGame_SpeciesChoiceAllowed())
+				{
+					/* species picker at the top (web port) */
+					extern AVPMENU_ELEMENT AvPMenu_InNetGameSpecies[];
+					extern int MP_Species;
+					AvPMenus.MenuElements = AvPMenu_InNetGameSpecies;
+					GetNextAllowedSpecies(&MP_Species,TRUE);
+				}
 			}
 			MakeInGameMenu();
 			break;
@@ -3130,6 +3159,10 @@ static void InteractWithMenuElement(enum AVPMENU_ELEMENT_INTERACTION_ID interact
 				
 				AvP.Difficulty = 1;
 
+				/* hosts pick their species here; only joining players spawn in later */
+				NetGame_FirstSpawnPending = 0;
+				NetGame_AwaitingSpecies = 0;
+
 				if (DirectPlay_HostGame(MP_PlayerName,MP_SessionName,MP_Species,netGameData.gameType,netGameData.levelNumber))
 				{
 #ifdef __EMSCRIPTEN__
@@ -3147,6 +3180,9 @@ static void InteractWithMenuElement(enum AVPMENU_ELEMENT_INTERACTION_ID interact
 		{
 			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
 			{
+				/* the species was picked in the menu, so spawn as normal */
+				NetGame_FirstSpawnPending = 0;
+				NetGame_AwaitingSpecies = 0;
 				netGameData.myStartFlag = 1;
 				StartMultiplayerLevel();
 			}
@@ -3260,6 +3296,28 @@ static void InteractWithMenuElement(enum AVPMENU_ELEMENT_INTERACTION_ID interact
 		{
 			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
 			{
+				AvPMenus.MenusState = MENUSSTATE_STARTGAME;
+			}
+			break;
+		}
+		case AVPMENU_ELEMENT_SPAWNSPECIES:
+		{
+			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
+			{
+				extern int MP_Species;
+				PLAYER_STATUS *psPtr = (PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
+
+				GetNextAllowedSpecies(&MP_Species,TRUE);
+				SetMultiplayerSpecies(MP_Species,FALSE);
+				if (NetGame_AwaitingSpecies)
+				{
+					/* the spawn itself happens in the dead-player update (pmove.c) */
+					NetGame_AwaitingSpecies = 0;
+				}
+				else if (psPtr->IsAlive && netGameData.myNextCharacterType != netGameData.myCharacterType)
+				{
+					NewOnScreenMessage((unsigned char *)GetTextString(TEXTSTRING_MULTIPLAYER_SPECIESNEXTRESPAWN_NEW));
+				}
 				AvPMenus.MenusState = MENUSSTATE_STARTGAME;
 			}
 			break;
@@ -3511,6 +3569,7 @@ static void RenderMenuElement(AVPMENU_ELEMENT *elementPtr, int e, int y)
 		case AVPMENU_ELEMENT_JOINMPGAME:
 		case AVPMENU_ELEMENT_VIDEOMODEOK:
 		case AVPMENU_ELEMENT_RESUMEGAME:
+		case AVPMENU_ELEMENT_SPAWNSPECIES:
 		case AVPMENU_ELEMENT_RESTARTGAME:
 		case AVPMENU_ELEMENT_KEYCONFIGOK:
 		case AVPMENU_ELEMENT_RESETKEYCONFIG:

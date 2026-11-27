@@ -309,7 +309,8 @@ void MaintainHUD(void)
 	//DrawFontTest();
 	if (Observer)
 	{
-		switch(AvP.PlayerType)
+		extern int NetGame_VisionPlayerType(void);
+		switch(NetGame_VisionPlayerType())
 		{
 			case I_Marine:
 			{

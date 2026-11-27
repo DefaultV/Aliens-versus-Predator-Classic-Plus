@@ -31,6 +31,7 @@
 #include "pldnet.h"
 #include "particle.h"
 #include "scream.h"
+#include "pldghost.h"
 
 extern int NormalFrameTime;
 extern int ShowHiveState;
@@ -106,6 +107,19 @@ void Alien_ElectToCrawl(STRATEGYBLOCK *sbPtr) {
 
 }
 
+/* web port: elite predaliens pounce from further away */
+static int AlienPounceStartRange(ALIEN_STATUS_BLOCK *alienStatusPointer) {
+	if (ALIEN_IS_ELITE(alienStatusPointer) && alienStatusPointer->Type==AT_Predalien)
+		return PREDALIEN_ELITE_POUNCE_STARTRANGE;
+	return ALIEN_POUNCE_STARTMAXRANGE;
+}
+
+static int AlienPounceMaxRange(ALIEN_STATUS_BLOCK *alienStatusPointer) {
+	if (ALIEN_IS_ELITE(alienStatusPointer) && alienStatusPointer->Type==AT_Predalien)
+		return PREDALIEN_ELITE_POUNCE_MAXRANGE;
+	return ALIEN_POUNCE_MAXRANGE;
+}
+
 void Alien_ElectToPounce(STRATEGYBLOCK *sbPtr) {
 
 	ALIEN_STATUS_BLOCK *alienStatusPointer;
@@ -130,7 +144,10 @@ void Alien_ElectToPounce(STRATEGYBLOCK *sbPtr) {
 			}
 			break;
 		case AT_Predalien:
-			if ((FastRandom()%65535)<16384) {
+			if (ALIEN_IS_ELITE(alienStatusPointer)) {
+				/* elite predaliens always pounce when they can */
+				alienStatusPointer->EnablePounce=1;
+			} else if ((FastRandom()%65535)<16384) {
 				alienStatusPointer->EnablePounce=0;
 			} else {
 				alienStatusPointer->EnablePounce=1;
@@ -146,6 +163,107 @@ void Alien_ElectToPounce(STRATEGYBLOCK *sbPtr) {
 				alienStatusPointer->EnablePounce=1;
 			}
 			break;
+	}
+}
+
+/* web port: ordinary aliens panic and scurry away from a flamethrower.
+   Checks every marine flaming nearby (the local player and other players'
+   ghosts), not just the alien's current target. */
+#define ALIEN_FEAR_RANGE		(9000)
+#define ALIEN_FEAR_TIME			(ONE_FIXED*2)
+
+static int PointIsInFrontArc(STRATEGYBLOCK *viewer, STRATEGYBLOCK *other)
+{
+	VECTORCH sourcepos,targetpos,offset;
+	MATRIXCH WtoL;
+
+	if (!viewer->DynPtr || !other->DynPtr) return 0;
+	WtoL=viewer->DynPtr->OrientMat;
+	GetTargetingPointOfObject_Far(viewer,&sourcepos);
+	GetTargetingPointOfObject_Far(other,&targetpos);
+	/* same test as TargetIsFiringFlamethrowerAtAlien: 90 degrees each way */
+	offset.vx=sourcepos.vx-targetpos.vx;
+	offset.vy=sourcepos.vy-targetpos.vy;
+	offset.vz=sourcepos.vz-targetpos.vz;
+	TransposeMatrixCH(&WtoL);
+	RotateVector(&offset,&WtoL);
+	return ((offset.vz<0)&&(offset.vz<offset.vx)&&(offset.vz<-offset.vx)
+		&&(offset.vz<offset.vy)&&(offset.vz<-offset.vy));
+}
+
+static int FlamerThreatensAlien(STRATEGYBLOCK *flamer, STRATEGYBLOCK *alien)
+{
+	if (!flamer || !flamer->DynPtr) return 0;
+	if (VectorDistance(&flamer->DynPtr->Position,&alien->DynPtr->Position)>ALIEN_FEAR_RANGE) return 0;
+	return PointIsInFrontArc(flamer,alien);
+}
+
+static int AlienIsBeingFlamed(STRATEGYBLOCK *sbPtr)
+{
+	int sbIndex;
+
+	/* the local player */
+	if ((AvP.PlayerType==I_Marine)&&(Player)&&(Player->ObStrategyBlock)) {
+		PLAYER_STATUS *playerStatusPtr=(PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
+		if (playerStatusPtr && playerStatusPtr->IsAlive) {
+			PLAYER_WEAPON_DATA *weaponPtr=&(playerStatusPtr->WeaponSlot[playerStatusPtr->SelectedWeaponSlot]);
+			if ((weaponPtr->WeaponIDNumber==WEAPON_FLAMETHROWER)
+				&&(weaponPtr->CurrentState==WEAPONSTATE_FIRING_PRIMARY)
+				&&(FlamerThreatensAlien(Player->ObStrategyBlock,sbPtr))) {
+				return 1;
+			}
+		}
+	}
+
+	/* other players: a ghost marine playing the flamethrower loop is firing */
+	if (AvP.Network!=I_No_Network) {
+		for (sbIndex=0; sbIndex<NumActiveStBlocks; sbIndex++) {
+			STRATEGYBLOCK *ghostSb=ActiveStBlockList[sbIndex];
+			NETGHOSTDATABLOCK *ghostData;
+			if (ghostSb->I_SBtype!=I_BehaviourNetGhost) continue;
+			ghostData=(NETGHOSTDATABLOCK *)ghostSb->SBdataptr;
+			if (!ghostData || ghostData->type!=I_BehaviourMarinePlayer) continue;
+			if (ghostData->CurrentWeapon!=WEAPON_FLAMETHROWER) continue;
+			if (ghostData->SoundHandle==SOUND_NOACTIVEINDEX) continue;
+			if (ActiveSounds[ghostData->SoundHandle].soundIndex!=SID_INCIN_LOOP) continue;
+			if (FlamerThreatensAlien(ghostSb,sbPtr)) return 1;
+		}
+	}
+	return 0;
+}
+
+static void AlienFlamethrowerFear(STRATEGYBLOCK *sbPtr)
+{
+	ALIEN_STATUS_BLOCK *alienStatusPointer=(ALIEN_STATUS_BLOCK *)(sbPtr->SBdataptr);
+
+	if (alienStatusPointer->FearTimer>0) alienStatusPointer->FearTimer-=NormalFrameTime;
+	/* predaliens and praetorians aren't scared */
+	if (alienStatusPointer->Type!=AT_Standard) return;
+
+	switch (alienStatusPointer->BehaviourState) {
+		case ABS_Wait:
+		case ABS_Approach:
+		case ABS_Hunt:
+		case ABS_Wander:
+		case ABS_Retreat:
+		case ABS_Attack:
+		case ABS_Avoidance:
+		case ABS_Taunting:
+			break;
+		default:
+			/* mid-pounce, jumping, dying, asleep... */
+			return;
+	}
+	if (!AlienIsBeingFlamed(sbPtr)) return;
+
+	alienStatusPointer->FearTimer=ALIEN_FEAR_TIME+(FastRandom()&32767);
+	if (alienStatusPointer->BehaviourState!=ABS_Retreat) {
+		NPC_InitMovementData(&(alienStatusPointer->moveData));
+		InitWaypointManager(&alienStatusPointer->waypointManager);
+		alienStatusPointer->BehaviourState=ABS_Retreat;
+		alienStatusPointer->CurveTimeOut=0;
+		alienStatusPointer->NearStateTimer=0;
+		StartAlienMovementSequence(sbPtr);
 	}
 }
 
@@ -194,6 +312,8 @@ void NearAlienBehaviour(STRATEGYBLOCK *sbPtr)
 		Alien_ElectToPounce(sbPtr);
 		Alien_ElectToCrawl(sbPtr);
 	}
+
+	AlienFlamethrowerFear(sbPtr);
 
 	switch (alienStatusPointer->BehaviourState)
 	{		
@@ -753,10 +873,10 @@ static void AlienNearDamageShell(STRATEGYBLOCK *sbPtr)
 					GetDirectionOfAttack(alienStatusPointer->Target,&rel_pos,&attack_dir);
 
 					if (alienStatusPointer->Target->SBdptr->HModelControlBlock) {
-						HtoHDamageToHModel(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], ONE_FIXED, sbPtr, &attack_dir);
+						HtoHDamageToHModel(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], AlienElite_AttackMultiple(sbPtr), sbPtr, &attack_dir);
 					} else {
 						
-						CauseDamageToObject(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], ONE_FIXED,&attack_dir);
+						CauseDamageToObject(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], AlienElite_AttackMultiple(sbPtr),&attack_dir);
 					}		
 				} else {
 					VECTORCH rel_pos,attack_dir;
@@ -767,7 +887,7 @@ static void AlienNearDamageShell(STRATEGYBLOCK *sbPtr)
 	
 					GetDirectionOfAttack(alienStatusPointer->Target,&rel_pos,&attack_dir);
 	
-					CauseDamageToObject(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], ONE_FIXED,&attack_dir);
+					CauseDamageToObject(alienStatusPointer->Target,&TemplateAmmo[GetAttackDamageType(sbPtr,flagnum)].MaxDamage[AvP.Difficulty], AlienElite_AttackMultiple(sbPtr),&attack_dir);
 				}
 			}
 		}
@@ -1055,7 +1175,7 @@ static void AlienNearState_Approach(STRATEGYBLOCK *sbPtr)
 	/* should we change back to attack, maybe? */
 	{
 
-		if ((distanceToPlayer<=ALIEN_POUNCE_STARTMAXRANGE) 
+		if ((distanceToPlayer<=AlienPounceStartRange(alienStatusPointer)) 
 			&&(distanceToPlayer>=ALIEN_POUNCE_MINRANGE)) {
 			/* Might want to pounce. */
 			if ((alienStatusPointer->EnablePounce)||(Alien_Special_Pounce_Condition(sbPtr))) {
@@ -1064,7 +1184,7 @@ static void AlienNearState_Approach(STRATEGYBLOCK *sbPtr)
 					return;
 				}
 			}
-		} else if (distanceToPlayer>ALIEN_POUNCE_STARTMAXRANGE) {
+		} else if (distanceToPlayer>AlienPounceStartRange(alienStatusPointer)) {
 			if (alienStatusPointer->incidentFlag) {
 				int prob;
 
@@ -1621,8 +1741,8 @@ static void AlienNearState_Retreat(STRATEGYBLOCK *sbPtr)
 	/* Update sequence! */
 	AlienHandleMovingAnimation(sbPtr);
 
-	/* should we change to approach state? */
-	if(AlienIsAwareOfTarget(sbPtr))
+	/* should we change to approach state? (not while scared of a flamethrower) */
+	if((alienStatusPointer->FearTimer<=0)&&(AlienIsAwareOfTarget(sbPtr)))
 	{
 		/* doesn't require a sequence change */
 		NPC_InitMovementData(&(alienStatusPointer->moveData));
@@ -2381,7 +2501,7 @@ static void CheckPounceIntegrity(STRATEGYBLOCK *sbPtr) {
 	approach state will do this... */
 	{
 		int distanceToPlayer = VectorDistance(&(dynPtr->Position),&(alienStatusPointer->Target->DynPtr->Position));
-		if((distanceToPlayer>ALIEN_POUNCE_MAXRANGE)) {					 
+		if((distanceToPlayer>AlienPounceMaxRange(alienStatusPointer))) {					 
 
 			NPC_InitMovementData(&(alienStatusPointer->moveData));
 			alienStatusPointer->BehaviourState = ABS_Approach;

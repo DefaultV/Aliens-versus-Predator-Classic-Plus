@@ -133,6 +133,10 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_MULTIPLAYER_ALIENSLEFT_NEW: return "aliens left";
 			case TEXTSTRING_MULTIPLAYER_NEXTWAVEIN_NEW: return "Next wave in";
 			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_NEW: return "Wave difficulty";
+			case TEXTSTRING_MULTIPLAYER_SPAWN_NEW: return "Spawn";
+			case TEXTSTRING_MPHELP_SPAWN_NEW: return "Play as the species above. If you are already playing, you switch the next time you respawn.";
+			case TEXTSTRING_MULTIPLAYER_CHOOSESPECIES_NEW: return "Press Esc to choose your species";
+			case TEXTSTRING_MULTIPLAYER_SPECIESNEXTRESPAWN_NEW: return "You will switch species when you next respawn";
 			case TEXTSTRING_MULTIPLAYER_RESPAWNAFTERWAVE_NEW: return "You respawn when this wave is cleared. Press Use to watch another player.";
 			case TEXTSTRING_MULTIPLAYER_TEAMWIPED_NEW: return "Everyone is down. Game over at wave";
 			case TEXTSTRING_MPHELP_WAVEDIFFICULTY_NEW: return "Modern waves only. 1 is normal. Higher values multiply the wave size, spawn speed, number of aliens alive at once, alien health and the chance of predaliens and praetorians.";
@@ -146,6 +150,8 @@ char *GetTextString(enum TEXTSTRING_ID stringID)
 			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_8_NEW: return "8";
 			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_9_NEW: return "9";
 			case TEXTSTRING_MULTIPLAYER_WAVEDIFFICULTY_10_NEW: return "10";
+			case TEXTSTRING_MULTIPLAYER_BOSSPREDALIEN_NEW: return "Predalien pack incoming!";
+			case TEXTSTRING_MULTIPLAYER_BOSSPRAETORIAN_NEW: return "Praetorians incoming!";
 			default: break;
 		}
 	}

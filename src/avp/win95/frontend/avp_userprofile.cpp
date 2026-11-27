@@ -271,6 +271,13 @@ extern void GetSettingsFromUserProfile(void)
 
 	MarineInputPrimaryConfig = 		UserProfilePtr->MarineInputPrimaryConfig;
 	MarineInputSecondaryConfig = 	UserProfilePtr->MarineInputSecondaryConfig;
+	/* web port: profiles saved with the earlier modern layout (Q last weapon,
+	   G flare) move the flare to Q */
+	if (MarineInputPrimaryConfig.e.ThrowFlare == KEY_G && MarineInputPrimaryConfig.c.FlashbackWeapon == KEY_Q)
+	{
+		MarineInputPrimaryConfig.e.ThrowFlare = KEY_Q;
+		MarineInputPrimaryConfig.c.FlashbackWeapon = KEY_G;
+	}
 	PredatorInputPrimaryConfig = 	UserProfilePtr->PredatorInputPrimaryConfig;
 	PredatorInputSecondaryConfig = 	UserProfilePtr->PredatorInputSecondaryConfig;
 	AlienInputPrimaryConfig = 		UserProfilePtr->AlienInputPrimaryConfig;

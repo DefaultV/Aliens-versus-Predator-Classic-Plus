@@ -191,6 +191,18 @@ void PlayerBehaviour(STRATEGYBLOCK* sbPtr)
 	playerStatusPtr = (PLAYER_STATUS *) (sbPtr->SBdataptr);
     GLOBALASSERT(playerStatusPtr);
   
+	/* web port: a player who just joined starts out not spawned (counted as dead)
+	   and picks a species from the in-game menu */
+	if (AvP.Network!=I_No_Network && NetGame_FirstSpawnPending && playerStatusPtr->IsAlive)
+	{
+		extern void AvP_TriggerInGameMenus(void);
+		extern int deathFadeLevel;
+		playerStatusPtr->IsAlive = 0;
+		sbPtr->SBDamageBlock.Health = 0;
+		deathFadeLevel = 0;
+		if (NetGame_AwaitingSpecies) AvP_TriggerInGameMenus();
+	}
+
     /* KJL 18:05:55 03/10/97 - is anybody there? */
     if (playerStatusPtr->IsAlive)
 	{
@@ -1181,8 +1193,17 @@ static void NetPlayerDeadProcessing(STRATEGYBLOCK *sbPtr)
 	operatePressed = psPtr->Mvt_InputRequests.Flags.Rqst_Operate && !operateWasDown;
 	operateWasDown = psPtr->Mvt_InputRequests.Flags.Rqst_Operate;
 
-	/* modern co-op waves: no respawning until the wave is cleared; watch a teammate meanwhile */
-	if(NetGame_WaveInProgress())
+	/* Who has to wait:
+	   - a player who just joined, until they pick a species; in Modern co-op they also
+	     wait for the current wave to end, unless it is the first wave
+	   - in Modern co-op, anyone who died while a wave is being fought */
+	int mustWait;
+	if(NetGame_FirstSpawnPending)
+		mustWait = NetGame_AwaitingSpecies || (NetGame_WaveInProgress() && netGameData.waveNumber > 1);
+	else
+		mustWait = NetGame_WaveInProgress();
+
+	if(mustWait)
 	{
 		extern DPID MultiplayerObservedPlayer;
 		if(!MultiplayerObservedPlayer || operatePressed)
@@ -1193,8 +1214,8 @@ static void NetPlayerDeadProcessing(STRATEGYBLOCK *sbPtr)
 		return;
 	}
 
-	/* check for re-spawn (modern co-op waves: automatic once the wave is over) */
-	if(psPtr->Mvt_InputRequests.Flags.Rqst_Operate || NetGame_ModernCoopWaves())
+	/* check for re-spawn (automatic for the first spawn and in modern co-op waves) */
+	if(psPtr->Mvt_InputRequests.Flags.Rqst_Operate || NetGame_ModernCoopWaves() || NetGame_FirstSpawnPending)
 	{
 		if(AreThereAnyLivesLeft())
 		{
@@ -1250,6 +1271,8 @@ static void NetPlayerDeadProcessing(STRATEGYBLOCK *sbPtr)
 				dynPtr->CollisionReportPtr=0;
 			}
 			TeleportNetPlayerToAStartingPosition(sbPtr,0);
+			NetGame_FirstSpawnPending = 0;
+			TurnOffMultiplayerObserveMode();
 		}
 		else
 		{

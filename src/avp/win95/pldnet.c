@@ -24,6 +24,7 @@
 #include "bh_track.h"
 #include "psnd.h"
 #include "kshape.h"
+#include "d3d_hud.h"
 #include "pfarlocs.h"
 #include "avpview.h"
 #include "net.h"
@@ -53,6 +54,7 @@
 #include "showcmds.h"
 #define DB_LEVEL 3
 #include "db.h"
+#include "vision.h"
 
 /* in net.c */
 extern DPID AVPDPNetID;
@@ -245,6 +247,7 @@ DPID myNetworkKillerId = 0;
 DPID myIgniterId = 0;
 int MyHitBodyPartId=-1;
 DPID MultiplayerObservedPlayer=0;
+static unsigned char NetGame_PlayerVision[NET_MAXPLAYERS];
 
 /* for testing */
 static int numMessagesReceived = 0;
@@ -396,6 +399,7 @@ static int CalculateMyScore();
 static void PeriodicScoreUpdate();
 
 void CheckStateOfObservedPlayer();
+static void SyncSpectatorVision(void);
 static int MyPlayerHasAMuzzleFlash(STRATEGYBLOCK *sbPtr);
 
 /*----------------------------------------------------------------------
@@ -951,6 +955,7 @@ void NetCollectMessages(void)
 	{
 		CheckStateOfObservedPlayer();
 	}
+	SyncSpectatorVision();
 
 }
 
@@ -2529,6 +2534,10 @@ void AddNetMsg_PlayerState(STRATEGYBLOCK *sbPtr)
 
 	/* CDF 21/4/99 Add landing noise? */
 	messagePtr->landingNoise=netGameData.landingNoise;
+	{
+		PLAYER_STATUS *visionStatusPtr = (PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
+		messagePtr->visionMode=(visionStatusPtr->IsAlive && !MultiplayerObservedPlayer) ? CurrentVisionMode : VISION_MODE_NORMAL;
+	}
 	//reset that too!
 	netGameData.landingNoise=0;
 
@@ -5788,6 +5797,7 @@ static void ProcessNetMsg_PlayerState(NETMESSAGE_PLAYERSTATE *messagePtr, DPID s
 		if(playerIndex!=NET_IDNOTINPLAYERLIST)
 		{
 			netGameData.playerData[playerIndex].lastKnownPosition=position;
+			NetGame_PlayerVision[playerIndex]=messagePtr->visionMode;
 		}
 	}
 	
@@ -11380,6 +11390,69 @@ static BOOL IsItPossibleToScore()
 		
 }
 
+/* Modern co-op (web port): teammates glow through walls, with their name above them.
+   Drawn as part of the HUD, so it is always on top of the world. */
+static void DrawTeammateXRay(void)
+{
+	extern int SpecialFXImageNumber;
+	extern void D3D_HUDQuad_Output(int imageNumber, struct VertexTag *quadVerticesPtr, unsigned int colour);
+	extern void TranslatePointIntoViewspace(VECTORCH *pointPtr);
+	extern VIEWDESCRIPTORBLOCK *Global_VDB_Ptr;
+	int sbIndex;
+
+	if(!Global_VDB_Ptr) return;
+
+	for(sbIndex=0; sbIndex<NumActiveStBlocks; sbIndex++)
+	{
+		STRATEGYBLOCK *sbPtr = ActiveStBlockList[sbIndex];
+		NETGHOSTDATABLOCK *ghostData;
+		VECTORCH feet, head;
+		int centreX, headY, feetY, height, width, index;
+		struct VertexTag quad[4];
+
+		if(sbPtr->I_SBtype!=I_BehaviourNetGhost || !sbPtr->DynPtr) continue;
+		ghostData = (NETGHOSTDATABLOCK *)sbPtr->SBdataptr;
+		if(!ghostData || ghostData->playerObjectId!=GHOST_PLAYEROBJECTID) continue;
+		if(ghostData->type!=I_BehaviourMarinePlayer &&
+		   ghostData->type!=I_BehaviourPredatorPlayer &&
+		   ghostData->type!=I_BehaviourAlienPlayer) continue;
+		/* while spectating, the watched player is the camera */
+		if(MultiplayerObservedPlayer && ghostData->playerId==MultiplayerObservedPlayer) continue;
+
+		/* the player origin is at the feet; a marine stands about 1950 tall (y points down) */
+		feet = sbPtr->DynPtr->Position;
+		head = feet;
+		head.vy -= 1950;
+		TranslatePointIntoViewspace(&feet);
+		TranslatePointIntoViewspace(&head);
+		if(feet.vz < 200 || head.vz < 200) continue; /* behind or right next to the camera */
+
+		centreX = Global_VDB_Ptr->VDB_CentreX + (int)(((long long)(feet.vx+head.vx)/2 * Global_VDB_Ptr->VDB_ProjX) / ((feet.vz+head.vz)/2));
+		feetY = Global_VDB_Ptr->VDB_CentreY + (int)(((long long)feet.vy * Global_VDB_Ptr->VDB_ProjY) / feet.vz);
+		headY = Global_VDB_Ptr->VDB_CentreY + (int)(((long long)head.vy * Global_VDB_Ptr->VDB_ProjY) / head.vz);
+		height = feetY - headY;
+		if(height < 24) { int mid = (feetY+headY)/2; headY = mid-12; feetY = mid+12; height = 24; }
+		width = height*7/10;
+
+		/* skip anything well off screen */
+		if(centreX+width < 0 || centreX-width > ScreenDescriptorBlock.SDB_Width ||
+		   feetY < 0 || headY > ScreenDescriptorBlock.SDB_Height) continue;
+
+		/* soft glow from the light-flare part of the effects texture */
+		quad[0].X = centreX-width; quad[0].Y = headY-height/6; quad[0].U = 64;  quad[0].V = 64;
+		quad[1].X = centreX+width; quad[1].Y = headY-height/6; quad[1].U = 127; quad[1].V = 64;
+		quad[2].X = centreX+width; quad[2].Y = feetY+height/6; quad[2].U = 127; quad[2].V = 127;
+		quad[3].X = centreX-width; quad[3].Y = feetY+height/6; quad[3].U = 64;  quad[3].V = 127;
+		D3D_HUDQuad_Output(SpecialFXImageNumber, quad, 0x9040ff70); /* ARGB: soft green */
+
+		index = PlayerIdInPlayerList(ghostData->playerId);
+		if(index!=NET_IDNOTINPLAYERLIST)
+		{
+			RenderStringCentred(netGameData.playerData[index].name, centreX, headY-height/6-14, 0xff70ff90);
+		}
+	}
+}
+
 void DoMultiplayerSpecificHud()
 {
 
@@ -11490,8 +11563,19 @@ void DoMultiplayerSpecificHud()
 		
 	}
 
+	//modern co-op: see teammates through walls
+	if(NetGame_ModernCoopWaves() && netGameData.myGameState==NGS_Playing)
+	{
+		DrawTeammateXRay();
+	}
+
+	//joined but no species picked yet
+	if(!playerStatusPtr->IsAlive && NetGame_AwaitingSpecies && netGameData.myGameState==NGS_Playing)
+	{
+		RenderStringCentred(GetTextString(TEXTSTRING_MULTIPLAYER_CHOOSESPECIES_NEW),ScreenDescriptorBlock.SDB_Width/2,ScreenDescriptorBlock.SDB_Height-40,0xffffffff);
+	}
 	//modern co-op: dead players wait for the wave to end
-	if(!playerStatusPtr->IsAlive && NetGame_WaveInProgress() && netGameData.myGameState==NGS_Playing)
+	else if(!playerStatusPtr->IsAlive && NetGame_WaveInProgress() && netGameData.myGameState==NGS_Playing)
 	{
 		RenderStringCentred(GetTextString(TEXTSTRING_MULTIPLAYER_RESPAWNAFTERWAVE_NEW),ScreenDescriptorBlock.SDB_Width/2,ScreenDescriptorBlock.SDB_Height-40,0xffffffff);
 	}
@@ -11517,6 +11601,22 @@ void DoMultiplayerSpecificHud()
 		RenderString(text,5,y,0xffffffff);
 	}
 	
+}
+
+/* Joining players (web port): they arrive in the level without having spawned
+   and pick their species from the in-game menu.
+   NetGame_FirstSpawnPending: joined, not spawned yet (counts as dead).
+   NetGame_AwaitingSpecies: hasn't picked a species yet. */
+int NetGame_FirstSpawnPending = 0;
+int NetGame_AwaitingSpecies = 0;
+
+/* modes where players pick their own species (the tag modes and last man standing assign it) */
+int NetGame_SpeciesChoiceAllowed(void)
+{
+	if(AvP.Network==I_No_Network) return 0;
+	return (netGameData.gameType==NGT_Individual ||
+			netGameData.gameType==NGT_CoopDeathmatch ||
+			netGameData.gameType==NGT_Coop) ? 1 : 0;
 }
 
 /* Modern co-op: a wave is being fought (dead players wait for it to end) */
@@ -11556,6 +11656,10 @@ void NetGame_ShowWaveMessage(int wave, int kind)
 		sprintf(OnScreenMessageBuffer,"%s",GetTextString(TEXTSTRING_MULTIPLAYER_HIVEREGROUPING_NEW));
 	else if(kind==WAVEMSG_CLEARED)
 		sprintf(OnScreenMessageBuffer,"%s %d %s",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),wave,GetTextString(TEXTSTRING_MULTIPLAYER_WAVECLEARED_NEW));
+	else if(NetGame_ModernCoopWaves() && wave>0 && wave%5==0)
+		/* boss waves (see BossWaveCount in bh_gener.c) */
+		sprintf(OnScreenMessageBuffer,"%s %d : %s",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),wave,
+			GetTextString((wave%10) ? TEXTSTRING_MULTIPLAYER_BOSSPREDALIEN_NEW : TEXTSTRING_MULTIPLAYER_BOSSPRAETORIAN_NEW));
 	else
 		sprintf(OnScreenMessageBuffer,"%s %d",GetTextString(TEXTSTRING_MULTIPLAYER_WAVE_NEW),wave);
 	NewOnScreenMessage(OnScreenMessageBuffer);
@@ -11656,6 +11760,48 @@ void TurnOffMultiplayerObserveMode()
 		//need to turn gravity and collisions back on
 		dynPtr->GravityOn=1;
 	}
+}
+
+/* web port: while spectating, see what the watched player sees
+   (night vision, predator vision modes, alien sense) */
+static void SyncSpectatorVision(void)
+{
+	static BOOL synced = FALSE;
+	PLAYER_STATUS *playerStatusPtr = (PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
+	int index = MultiplayerObservedPlayer ? PlayerIdInPlayerList(MultiplayerObservedPlayer) : NET_IDNOTINPLAYERLIST;
+
+	if (index != NET_IDNOTINPLAYERLIST && !playerStatusPtr->IsAlive)
+	{
+		int mode = NetGame_PlayerVision[index];
+		if (mode >= NUMBER_OF_VISION_MODES) mode = VISION_MODE_NORMAL;
+		CurrentVisionMode = (enum VISION_MODE_ID)mode;
+		synced = TRUE;
+	}
+	else if (synced)
+	{
+		CurrentVisionMode = VISION_MODE_NORMAL;
+		synced = FALSE;
+	}
+}
+
+/* species whose vision overlay the HUD draws: the watched player's while spectating */
+int NetGame_VisionPlayerType(void)
+{
+	if (AvP.Network != I_No_Network && MultiplayerObservedPlayer)
+	{
+		int index = PlayerIdInPlayerList(MultiplayerObservedPlayer);
+		if (index != NET_IDNOTINPLAYERLIST)
+		{
+			switch (netGameData.playerData[index].characterType)
+			{
+				case NGCT_Marine: return I_Marine;
+				case NGCT_Predator: return I_Predator;
+				case NGCT_Alien: return I_Alien;
+				default: break;
+			}
+		}
+	}
+	return AvP.PlayerType;
 }
 
 void CheckStateOfObservedPlayer()

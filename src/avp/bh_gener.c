@@ -580,6 +580,9 @@ void DeActivateHive(void) {
  Do hive management:
  generator time is decreased at the start of an attack phase  
  ------------------------------------------------------------*/
+static BOOL ModernCoopWaves(void);
+static int WaveDifficulty(void);
+
 void DoHive(void)
 {
 	/* don't do this for a net game */
@@ -596,6 +599,9 @@ void DoHive(void)
 	Alt_NearAliens=0;
 	FarAliens=Alt_FarAliens;
 	Alt_FarAliens=0;
+
+	/* modern co-op: predaliens and praetorians become elites */
+	AlienEliteLevel = ModernCoopWaves() ? WaveDifficulty() : 0;
 
 	/* modern co-op waves: always attacking, waves come from UpdateCoopWaves */
 	if(ModernCoopWaves())
@@ -1233,6 +1239,7 @@ static struct
 	BOOL active;
 	int timer;
 	int toSpawn;
+	int bossToSpawn;
 	int spawnTimer;
 	int stallTimer;
 	int lastAlive;
@@ -1342,6 +1349,22 @@ static ALIEN_TYPE PickWaveAlienType(int wave)
 	return AT_Standard;
 }
 
+/* every 5th wave is a boss wave: a predalien pack on waves 5, 15, 25...,
+   praetorians with an escort on waves 10, 20, 30... */
+static int BossWaveCount(int wave, int players)
+{
+	int d = WaveDifficulty();
+	if(wave <= 0 || wave % 5) return 0;
+	if(wave % 10)
+		return 2 + wave/10 + (players-1) + (d-1)/3;
+	return 1 + wave/20 + (players-1)/2 + (d-1)/4;
+}
+
+static ALIEN_TYPE BossWaveType(int wave)
+{
+	return (wave % 10) ? AT_Predalien : AT_Praetorian;
+}
+
 static BOOL SpawnWaveAlien(int wave)
 {
 	STRATEGYBLOCK *candidates[WAVE_MAX_CANDIDATES];
@@ -1367,7 +1390,8 @@ static BOOL SpawnWaveAlien(int wave)
 	}
 	if(numCandidates == 0) return FALSE;
 
-	CreateAlienDynamic(candidates[WaveRandom(numCandidates)], PickWaveAlienType(wave));
+	CreateAlienDynamic(candidates[WaveRandom(numCandidates)],
+		(CoopWave.bossToSpawn > 0) ? BossWaveType(wave) : PickWaveAlienType(wave));
 	return TRUE;
 }
 
@@ -1405,7 +1429,11 @@ static void UpdateCoopWaves(void)
 		{
 			int wave = netGameData.waveNumber + 1;
 			int size = (6 + 4*(wave-1) + 3*(players-1) + 2*shift) * d;
+			int bosses = BossWaveCount(wave, players);
 			if(size < 3) size = 3;
+			/* boss waves: the bosses come first, with a smaller escort */
+			if(bosses) size = size/2 + bosses;
+			CoopWave.bossToSpawn = bosses;
 
 			netGameData.waveNumber = wave;
 			CoopWave.active = TRUE;
@@ -1449,6 +1477,7 @@ static void UpdateCoopWaves(void)
 			AlienDynamicHealthScale = ONE_FIXED + ((d-1) * ONE_FIXED * 15) / 100;
 			if(SpawnWaveAlien(netGameData.waveNumber))
 			{
+				if(CoopWave.bossToSpawn > 0) CoopWave.bossToSpawn--;
 				CoopWave.toSpawn--;
 				alive++;
 			}

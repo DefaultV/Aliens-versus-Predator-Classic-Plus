@@ -254,6 +254,8 @@ void CreateAlienBot(VECTORCH *Position,int type)
 		alienStatus->Health = ALIEN_STARTING_HEALTH;
    		alienStatus->GibbFactor=0;
 		alienStatus->Wounds=0;
+		alienStatus->EliteRoared=0;
+		alienStatus->FearTimer=0;
 		alienStatus->last_anim_length=ONE_FIXED;
    		sbPtr->integrity = alienStatus->Health;
    		alienStatus->BehaviourState = ABS_Hunt;   		
@@ -395,6 +397,68 @@ NB the strategyblock passed here is a reference to the generator sb
 --------------------------------------------------------------------*/
 /* Health multiplier for generated aliens (fixed point). Modern co-op waves raise it with the wave difficulty. */
 int AlienDynamicHealthScale = ONE_FIXED;
+int AlienEliteLevel = 0;
+
+/* web port: Modern co-op elites. Their stats climb faster with the wave
+   difficulty than ordinary aliens do. */
+static int AlienElite_HealthScale(ALIEN_TYPE type)
+{
+	int perLevel = ((AlienEliteLevel-1) * ONE_FIXED * 25) / 100;
+	switch (type) {
+		case AT_Predalien: return ((ONE_FIXED*5)/2) + MUL_FIXED((ONE_FIXED*5)/2, perLevel);
+		case AT_Praetorian: return ((ONE_FIXED*7)/2) + MUL_FIXED((ONE_FIXED*7)/2, perLevel);
+		default: return ONE_FIXED;
+	}
+}
+
+/* damage multiple for an alien's own attacks */
+int AlienElite_AttackMultiple(STRATEGYBLOCK *sbPtr)
+{
+	ALIEN_STATUS_BLOCK *alienStatus = (ALIEN_STATUS_BLOCK *)sbPtr->SBdataptr;
+	/* all alien attacks do 75% of the original damage */
+	const int base = (ONE_FIXED*3)/4;
+	int perLevel, elite;
+	if (!alienStatus || !ALIEN_IS_ELITE(alienStatus)) return base;
+	perLevel = ((AlienEliteLevel-1) * ONE_FIXED) / 10;
+	if (alienStatus->Type == AT_Predalien)
+		elite = ((ONE_FIXED*5)/2) + MUL_FIXED((ONE_FIXED*5)/2, perLevel);
+	else
+		elite = ((ONE_FIXED*3)/2) + MUL_FIXED((ONE_FIXED*3)/2, perLevel);
+	return MUL_FIXED(base, elite);
+}
+
+/* praetorians are armoured at the front and soft at the back. incoming is the
+   direction the damage travels, in the alien's own space (+z is forwards). */
+int AlienElite_IncomingMultiple(STRATEGYBLOCK *sbPtr, int multiple, VECTORCH *incoming)
+{
+	ALIEN_STATUS_BLOCK *alienStatus;
+	int side;
+	if (!sbPtr || sbPtr->I_SBtype != I_BehaviourAlien || !incoming) return multiple;
+	alienStatus = (ALIEN_STATUS_BLOCK *)sbPtr->SBdataptr;
+	if (!alienStatus || !ALIEN_IS_ELITE(alienStatus) || alienStatus->Type != AT_Praetorian) return multiple;
+	side = (incoming->vx < 0) ? -incoming->vx : incoming->vx;
+	if (incoming->vz < -side) return (multiple * 2) / 5;   /* from the front: 40% */
+	if (incoming->vz > side) return (multiple * 3) / 2;    /* from behind: 150% */
+	return multiple;
+}
+
+/* elites roar when they first close in on a target, so players get a warning */
+static void AlienElite_Roar(STRATEGYBLOCK *sbPtr)
+{
+	ALIEN_STATUS_BLOCK *alienStatus = (ALIEN_STATUS_BLOCK *)sbPtr->SBdataptr;
+	VECTORCH *targetPos;
+	if (!ALIEN_IS_ELITE(alienStatus) || alienStatus->EliteRoared) return;
+	if (!alienStatus->Target || !alienStatus->Target->DynPtr || !sbPtr->SBdptr) return;
+	if (alienStatus->BehaviourState != ABS_Approach && alienStatus->BehaviourState != ABS_Attack
+		&& alienStatus->BehaviourState != ABS_Pounce) return;
+	targetPos = &alienStatus->Target->DynPtr->Position;
+	if (VectorDistance(targetPos, &sbPtr->DynPtr->Position) > 25000) return;
+
+	alienStatus->EliteRoared = 1;
+	PlayAlienSound((int)alienStatus->Type, ASC_Scream_General, -128, NULL, &sbPtr->DynPtr->Position);
+	if (AvP.Network != I_No_Network)
+		AddNetMsg_SpotAlienSound(ASC_Scream_General, (int)alienStatus->Type, -128, &sbPtr->DynPtr->Position);
+}
 
 void CreateAlienDynamic(STRATEGYBLOCK *Generator, ALIEN_TYPE type_of_alien)
 {
@@ -488,8 +552,12 @@ void CreateAlienDynamic(STRATEGYBLOCK *Generator, ALIEN_TYPE type_of_alien)
 					break;
 			}
 			LOCALASSERT(NpcData);
-			sbPtr->SBDamageBlock.Health=NpcData->StartingStats.Health*AlienDynamicHealthScale;
-			sbPtr->SBDamageBlock.Armour=NpcData->StartingStats.Armour*AlienDynamicHealthScale;
+			{
+				int scale = AlienDynamicHealthScale;
+				if (AlienEliteLevel) scale = MUL_FIXED(scale, AlienElite_HealthScale(alienStatus->Type));
+				sbPtr->SBDamageBlock.Health=NpcData->StartingStats.Health*scale;
+				sbPtr->SBDamageBlock.Armour=NpcData->StartingStats.Armour*scale;
+			}
 			sbPtr->SBDamageBlock.SB_H_flags=NpcData->StartingStats.SB_H_flags;
 		}
 
@@ -497,11 +565,15 @@ void CreateAlienDynamic(STRATEGYBLOCK *Generator, ALIEN_TYPE type_of_alien)
 		alienStatus->Health = ALIEN_STARTING_HEALTH;
    		alienStatus->GibbFactor=0;
 		alienStatus->Wounds=0;
+		alienStatus->EliteRoared=0;
+		alienStatus->FearTimer=0;
 		alienStatus->last_anim_length=ONE_FIXED;
    		sbPtr->integrity = alienStatus->Health;
    		alienStatus->BehaviourState = ABS_Hunt;   		
 		alienStatus->current_attack=NULL;
 		alienStatus->Wounds=0;
+		alienStatus->EliteRoared=0;
+		alienStatus->FearTimer=0;
 
 		alienStatus->Target=NULL;
 		COPY_NAME(alienStatus->Target_SBname,Null_Name);
@@ -706,6 +778,8 @@ void InitAlienBehaviour(void* bhdata, STRATEGYBLOCK *sbPtr)
    		sbPtr->integrity = alienStatus->Health;
 		alienStatus->GibbFactor=0;
 		alienStatus->Wounds=0;
+		alienStatus->EliteRoared=0;
+		alienStatus->FearTimer=0;
 		alienStatus->last_anim_length=ONE_FIXED;
 		
 		if (toolsData->start_inactive) {
@@ -716,6 +790,8 @@ void InitAlienBehaviour(void* bhdata, STRATEGYBLOCK *sbPtr)
 		
 		alienStatus->current_attack=NULL;
 		alienStatus->Wounds=0;
+		alienStatus->EliteRoared=0;
+		alienStatus->FearTimer=0;
 
 		alienStatus->Target=NULL;
 		COPY_NAME(alienStatus->Target_SBname,Null_Name);
@@ -953,6 +1029,8 @@ void AlienBehaviour(STRATEGYBLOCK *sbPtr)
 		return;
 	}
 
+	AlienElite_Roar(sbPtr);
+
 	if ((alienStatusPointer->BehaviourState!=ABS_Dying)
 		&&(alienStatusPointer->BehaviourState!=ABS_Dormant)
 		&&(alienStatusPointer->BehaviourState!=ABS_Awakening)) {
@@ -974,6 +1052,7 @@ void AlienBehaviour(STRATEGYBLOCK *sbPtr)
 					textprint("Alien gets new target.\n");
 		
 					COPY_NAME(alienStatusPointer->Target_SBname,alienStatusPointer->Target->SBname);
+					alienStatusPointer->EliteRoared=0;
 		
 					if (alienStatusPointer->BehaviourState!=ABS_Wait) {
 						alienStatusPointer->BehaviourState=ABS_Hunt;
@@ -1444,8 +1523,8 @@ void AlienIsDamaged(STRATEGYBLOCK *sbPtr, DAMAGE_PROFILE *damage, int multiple, 
 
 			tkd=TotalKineticDamage(damage);
 
-			if (tkd>=10) {
-				/* If not dead, play a hit delta. */
+			if ((tkd>=10)&&(!ALIEN_IS_ELITE(alienStatusPointer))) {
+				/* If not dead, play a hit delta. (Elites don't flinch.) */
 				DELTA_CONTROLLER *hitdelta;
 				int frontback;
 				
@@ -1988,14 +2067,16 @@ int GetAlienSpeedFactor_ForSequence(STRATEGYBLOCK *sbPtr, HMODEL_SEQUENCE_TYPES 
 				LOCALASSERT(NpcData);
 				
 				factor=sbPtr->SBDamageBlock.Health/NpcData->StartingStats.Health;
-				/* ONE_FIXED shift already included. */
-				LOCALASSERT(factor<=ONE_FIXED);
+				/* ONE_FIXED shift already included. Extra health (wave
+				   difficulty, elites) must not make aliens faster. */
+				if (factor>ONE_FIXED) factor=ONE_FIXED;
 
 				factor+=ONE_FIXED;
 				factor>>=1;
 				
-				/* Wounding effects. */
-				if (alienStatusPointer->Wounds&(section_flag_left_leg|section_flag_right_leg)) {
+				/* Wounding effects. Elites shrug them off. */
+				if (ALIEN_IS_ELITE(alienStatusPointer)) {
+				} else if (alienStatusPointer->Wounds&(section_flag_left_leg|section_flag_right_leg)) {
 					/* Missing a leg. */
 					factor-=(ONE_FIXED/3);
 				} else if ((alienStatusPointer->Wounds&section_flag_left_foot)

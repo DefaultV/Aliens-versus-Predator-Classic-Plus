@@ -458,6 +458,7 @@ typedef struct netmessage_playerstate
 	int velocity_z :10;	//in 10's of cm/second
 #endif
 	unsigned int landingNoise:1;
+	unsigned int visionMode:3; /* web port: spectators copy it */
 
 } PACKED NETMESSAGE_PLAYERSTATE;
 PACKED_POP
@@ -1124,10 +1125,14 @@ extern void NetGame_ShowWaveMessage(int wave, int kind);
 extern int NetGame_ModernCoopWaves(void);
 extern int NetGame_WaveInProgress(void);
 extern int NetGame_CountLivingPlayers(void);
+extern int NetGame_FirstSpawnPending;
+extern int NetGame_AwaitingSpecies;
+extern int NetGame_SpeciesChoiceAllowed(void);
 
 extern void GetNextMultiplayerObservedPlayer();
 extern void TurnOffMultiplayerObserveMode();
 extern void CheckStateOfObservedPlayer();
+extern int NetGame_VisionPlayerType(void);
 void MinimalNetCollectMessages(void);
 void InitAVPNetGameForHost(int species, int gamestyle, int level);
 void InitAVPNetGameForJoin(void);

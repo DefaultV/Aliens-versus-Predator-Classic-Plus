@@ -33,6 +33,7 @@
 #endif
 
 ACTIVESOUNDSAMPLE ActiveSounds[SOUND_MAXACTIVE];
+static int NumSources; /* OpenAL sources actually created */
 ACTIVESOUNDSAMPLE BlankActiveSound = {SID_NOSOUND,ASP_Minimum,0,0,NULL,0,0,0,0,0, { {0,0,0},{0,0,0},0,0 }, 0, 0, { 0.0, 0.0, 0.0 }, { 0.0, 0.0, 0.0 }, NULL, NULL, NULL};
 SOUNDSAMPLEDATA BlankGameSound = {0,0,0,0,0,NULL,0,0,NULL,0};
 SOUNDSAMPLEDATA GameSounds[SID_MAXIMUM];
@@ -249,6 +250,7 @@ int PlatStartSoundSys()
 #endif
 	
 	initSources = 1;
+	NumSources = 0;
 	
 	for (i = 0; i < SOUND_MAXACTIVE; i++) {
 		ALuint p;
@@ -261,6 +263,8 @@ int PlatStartSoundSys()
 				//return -1;
 				initSources = 0;
 				p = 0;
+			} else {
+				NumSources++;
 			}
 		} else {
 			p = 0;
@@ -988,7 +992,7 @@ void PlatEndGameSound(SOUNDINDEX index)
 		if (ActiveSounds[i].soundIndex == index) {
 			PlatStopSound(i);
 			
-			alSourcei(i, AL_BUFFER, 0);
+			alSourcei(ActiveSounds[i].ds3DBufferP, AL_BUFFER, 0);
 		}
 	}
 	
@@ -1003,8 +1007,11 @@ unsigned int PlatMaxHWSounds()
 #ifdef OPENAL_DEBUG
 	fprintf(stderr, "OPENAL: PlatMaxHWSounds()\n");
 #endif	
-	// TODO - need to implement this for real?
-	return 0;
+	/* Every source past the 20 "software" slots counts as hardware. All
+	   samples are loaded as SAMPLE_IN_HW, so returning 0 here left only 20
+	   voices for everything: ambient loops and alien noises used them up
+	   and gunfire, death and gore sounds were silently dropped. */
+	return (NumSources > SOUND_MAXACTIVE_SW) ? (unsigned int)(NumSources - SOUND_MAXACTIVE_SW) : 0;
 }
 
 void InitialiseBaseFrequency(SOUNDINDEX soundNum)

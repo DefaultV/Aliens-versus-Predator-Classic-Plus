@@ -2400,6 +2400,8 @@ void CauseDamageToObject(STRATEGYBLOCK *sbPtr, DAMAGE_PROFILE *damage, int multi
 		DamageNetworkGhost(sbPtr, damage, use_multiple,NULL,incoming);
 		return;
 	}
+	/* web port: Modern co-op praetorians are armoured at the front */
+	use_multiple=AlienElite_IncomingMultiple(sbPtr,use_multiple,incoming);
 	
 	if (sbPtr->I_SBtype==I_BehaviourDummy) {
 		/* Dummys are INDESTRUCTIBLE. */
@@ -5513,8 +5515,30 @@ int FireEmptyMinigun(PLAYER_WEAPON_DATA *weaponPtr) {
 
 void Maintain_Minigun(void *playerStatus, PLAYER_WEAPON_DATA *weaponPtr) {
 
+	/* web port: holding the secondary fire button keeps the barrels spinning,
+	   so the primary fires at once */
+	PLAYER_STATUS *minigunStatusPtr = (PLAYER_STATUS *)playerStatus;
+	int holdSpin = minigunStatusPtr
+		&& minigunStatusPtr->Mvt_InputRequests.Flags.Rqst_FireSecondaryWeapon
+		&& (weaponPtr->CurrentState==WEAPONSTATE_IDLE
+			|| weaponPtr->CurrentState==WEAPONSTATE_WAITING
+			|| weaponPtr->CurrentState==WEAPONSTATE_RECOIL_PRIMARY
+			|| weaponPtr->CurrentState==WEAPONSTATE_FIRING_SECONDARY
+			|| weaponPtr->CurrentState==WEAPONSTATE_RECOIL_SECONDARY);
+
    	if (weaponPtr->CurrentState!=WEAPONSTATE_FIRING_PRIMARY) {
-		Minigun_SpinSpeed-=(NormalFrameTime<<3);
+		if (holdSpin) {
+			if (Player->ObStrategyBlock->DynPtr->IsInContactWithFloor) {
+				Minigun_SpinSpeed+=(NormalFrameTime<<7);
+			}
+			if (Minigun_SpinSpeed>MINIGUN_MAX_SPEED) {
+				Minigun_SpinSpeed=MINIGUN_MAX_SPEED;
+			}
+			/* spinning slows you down like firing does */
+			minigunStatusPtr->Encumberance=TemplateWeapon[weaponPtr->WeaponIDNumber].Encum_FirePrime;
+		} else {
+			Minigun_SpinSpeed-=(NormalFrameTime<<3);
+		}
 		if (Minigun_SpinSpeed<MINIGUN_IDLE_SPEED) {
 			Minigun_SpinSpeed=MINIGUN_IDLE_SPEED;
 		}
@@ -6473,6 +6497,8 @@ DISPLAYBLOCK *CauseDamageToHModel(HMODELCONTROLLER *HMC_Ptr, STRATEGYBLOCK *sbPt
 		DamageNetworkGhost(sbPtr, damage, multiple,this_section_data,incoming);
 		return(NULL);
 	}
+	/* web port: Modern co-op praetorians are armoured at the front */
+	multiple=AlienElite_IncomingMultiple(sbPtr,multiple,incoming);
 
 	if (sbPtr->I_SBtype==I_BehaviourDummy) {
 		/* Dummys are INDESTRUCTIBLE. */

@@ -103,6 +103,8 @@
 	int GibbFactor;
 	int MaxSpeed;
 	int Wounds;
+	int EliteRoared; /* web port: elite has roared at its current target */
+	int FearTimer;   /* web port: fleeing from a flamethrower while > 0 */
 	int last_anim_length;
 	ALIEN_BHSTATE BehaviourState;	
 	ATTACK_DATA *current_attack;
@@ -203,8 +205,14 @@
 	/* random time between 1 and 2 seconds,in fixed point,with granularity 1/8th second */
 	#define ALIEN_NEARWAITTIME					(ONE_FIXED+((FastRandom()&0x7)*(ONE_FIXED>>3)))
 	
-	#define PREDALIEN_SPEED_FACTOR				((ONE_FIXED*8)/10)
-	#define PRAETORIAN_SPEED_FACTOR				((ONE_FIXED*8)/10)
+	/* web port: Modern co-op "elites". AlienEliteLevel is 0 when off, else the
+	   wave difficulty (1..10); set each frame by the host's wave director. */
+	extern int AlienEliteLevel;
+	#define ALIEN_IS_ELITE(status)				(AlienEliteLevel && (status)->Type!=AT_Standard)
+	#define PREDALIEN_SPEED_FACTOR				(AlienEliteLevel ? (ONE_FIXED*6)/5 : (ONE_FIXED*8)/10)
+	#define PRAETORIAN_SPEED_FACTOR				(AlienEliteLevel ? (ONE_FIXED*17)/20 : (ONE_FIXED*8)/10)
+	#define PREDALIEN_ELITE_POUNCE_STARTRANGE	(12000)
+	#define PREDALIEN_ELITE_POUNCE_MAXRANGE		(16000)
 	#define PRAETORIAN_WALKSPEED_FACTOR			((ONE_FIXED*6)/5)
 	#define PRAETORIAN_CRAWLSPEED_FACTOR		(ONE_FIXED*2)
 
@@ -230,6 +238,8 @@
   --------------------------------------------*/
  
 	void CreateAlienDynamic(STRATEGYBLOCK *Generator , ALIEN_TYPE type_of_alien);
+	int AlienElite_AttackMultiple(STRATEGYBLOCK *sbPtr);
+	int AlienElite_IncomingMultiple(STRATEGYBLOCK *sbPtr, int multiple, VECTORCH *incoming);
 	void InitAlienBehaviour(void* bhdata, STRATEGYBLOCK *sbPtr);
 	void AlienBehaviour(STRATEGYBLOCK *sbPtr);
 	void AlienIsDamaged(STRATEGYBLOCK *sbPtr, DAMAGE_PROFILE *damage, int multiple, int wounds,SECTION_DATA *Section,VECTORCH *incoming,DISPLAYBLOCK *frag);
