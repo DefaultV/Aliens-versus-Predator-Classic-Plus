@@ -1,27 +1,93 @@
-Aliens vs Predator Linux  http://icculus.org/avp/
-------------------------
+# Aliens vs Predator Gold Edition +: web port
+
+This fork compiles the icculus Linux port to WebAssembly with Emscripten, so the game runs in a browser, and adds online multiplayer and co-op over a WebSocket relay. You need your own copy of the game data (for example the Steam release of Aliens versus Predator Classic 2000).
+
+## Quick start (Linux)
+
+```sh
+python3 web-multiplayer/build-game.py --emcc /usr/lib/emscripten/emcc.py <game-data-dir>
+node web-multiplayer/serve.js            # game + relay on http://localhost:8788
+node web-multiplayer/serve.js 0.0.0.0    # also reachable from the LAN
+```
+
+`./build-web.sh [--test] [--serve]` wraps the build. On Windows, use `launch-web.ps1`. [WEB_MULTIPLAYER.md](WEB_MULTIPLAYER.md) has the full build, deployment and test instructions.
+
+## What's new
+
+### Browser build
+
+- Runs in the browser through WebAssembly, with Emscripten's SDL, OpenGL ES and OpenAL. Bink movies and music are disabled.
+- Mouse look through pointer lock. Clicking the canvas captures the mouse and Esc releases it.
+- A loading screen with download progress. The game data is cached in IndexedDB and the server answers repeat loads with 304s, so later visits start quickly.
+- The profile screen is skipped. The newest profile is loaded, or a new one called "Player" is created.
+- The window can be resized during play.
+- Modern default controls: WASD and mouse, E to use, Space to jump, C to crouch, the mouse wheel to switch weapons, F for vision modes and T/Y to chat. For the Marine, Q throws a flare and G switches to the last weapon.
+- The main menu title reads "Aliens vs Predator: Gold Edition +".
+
+### Multiplayer
+
+- A WebSocket transport (`src/net_websocket.c` with `web-multiplayer/client.js`) replaces DirectPlay. The relay handles rooms, player IDs, the host's player limit (up to 8) and host migration.
+- `serve.js` serves the game and the relay (`/avp`) on the same port and also runs under Bun.
+- Every original mode works: Deathmatch, Species Deathmatch, Last Man Standing, Predator Tag, Alien Tag and Cooperative. Skirmish runs offline.
+- Joining is quicker. **Join Existing Game** opens the room list directly, and joining players skip the host's settings screen and enter the level straight away.
+- In modes where players choose their own species, the Esc menu has a species picker. A new choice applies at the next respawn.
+
+### Co-op
+
+- The Marine, Predator and Alien campaigns are in the co-op level list after the 13 standard co-op maps.
+- Dormant ("cocoon") aliens wake on their triggers again in network games.
+- On levels without multiplayer start points, players spawn at the singleplayer start and respawn at a teammate's position.
+- When the host finishes a level, the round ends for every player.
+- New host options:
+  - **Co-op alien waves.** Classic lets the level's generators trickle aliens in. Modern sends endless waves that grow each round, with a break between them. Every fifth wave is a boss wave with a predalien pack or praetorians.
+  - **Wave difficulty (1–10).** It scales wave size, spawn rate, how many aliens can be alive at once, alien health and the chance of elites.
+  - **Adaptive alien spawns**, which speed up or slow down spawning according to how the team is doing.
+- In Modern mode, a player who dies respawns when the wave is cleared and can watch a teammate until then, seeing what that teammate sees. Teammates glow through walls with their names above them.
+
+### Rebalance
+
+- Modern co-op: predaliens and praetorians become elites. They roar when they first close in, don't flinch, ignore wounding effects and get stronger with the difficulty. Elite predaliens pounce from further away.
+- Modern co-op: praetorians are armoured at the front (40% damage) and weak from behind (150% damage).
+- Ordinary aliens run from a flamethrower.
+- Alien attacks do 75% of their original damage.
+- Minigun: holding secondary fire keeps the barrels spinning, so the primary fire starts at once, and spinning slows you as firing does. The movement penalty for firing, which used to stop you dead, is now 40% of the original.
+
+### Build fixes
+
+- `build-game.py` works with current Emscripten releases, not only Unity's bundled copy.
+
+### Known limitations
+
+- Only aliens are networked. Network games remove marine, predator, xenoborg, queen, facehugger and sentry-gun NPCs, so Hangar (the queen fight) can't be completed and the Predator and Alien campaign levels are mostly empty.
+- Co-op doesn't move on to the next campaign level automatically. The host starts each level by hand.
+
+---
+
+# Original README (icculus Linux port)
+
+## Aliens vs Predator Linux
+
+<http://icculus.org/avp/>
 
 Table of Contents:
-0. About this version (NEW!)
-1. Introduction
-2. Current Status
-3. Compilation
-4. Installation
-5. Credits
-a. Change History
-b. Gold edition MD5s
 
-Part 0: About this version
---------------------------
+- 0\. About this version (NEW!)
+- 1\. Introduction
+- 2\. Current Status
+- 3\. Compilation
+- 4\. Installation
+- 5\. Credits
+- a. Change History
+- b. Gold edition MD5s
 
-This code is based on the last release from icculus (available here: https://icculus.org/avp/files/avp-20170505-a1.tar.gz).
-It has support for 1366x768 resolution and cutscenes. This last feature was merged from the morphos release
-(available here: http://aminet.net/package/game/shoot/avp.src-morphos).
+### Part 0: About this version
+
+This code is based on the last release from icculus ([avp-20170505-a1.tar.gz](https://icculus.org/avp/files/avp-20170505-a1.tar.gz)).
+It has support for 1366x768 resolution and cutscenes. This last feature was merged from the morphos release ([available on Aminet](http://aminet.net/package/game/shoot/avp.src-morphos)).
 
 The rest of this README remains unchanged.
 
-Part 1: Introduction
---------------------
+### Part 1: Introduction
 
 This is an unofficial Linux and Mac OS X port of the Fox Interactive /
 Rebellion Developments game, Aliens Versus Predator Gold.
@@ -29,75 +95,71 @@ Rebellion Developments game, Aliens Versus Predator Gold.
 More information can be found at the project homepage and the Discourse
 forum.
 
-http://icculus.org/avp/
-http://community.ioquake.org/c/avp
+- <http://icculus.org/avp/>
+- <http://community.ioquake.org/c/avp>
 
 Please see LICENSE for copyright and licensing information.
 
-
-Part 2: Current Status
-----------------------
+### Part 2: Current Status
 
 As of this release, i686 and x86_64 builds have been tested on Mac OS X
 10.8, Ubuntu 14.04 LTS and Fedora 21.
 
 Previously missing features are still missing.  Multiplayer, movies, etc.
 
-
-Part 3: Compilation
--------------------
+### Part 3: Compilation
 
 CMake, SDL 1.2, OpenAL and OpenGL support are required.  SDL 2.0 support is
 also available but is experimental and incomplete at this time.
 
 An example of how to use CMake to build the game:
+
+```sh
 $ tar xvzf <avp-source-code>.tar.gz
 $ cd <avp-source-code>
 $ mkdir build
 $ cd build
 $ cmake ..
 $ make
+```
 
 If all goes well, an executable named "avp" will be built.
 
+### Part 4: Installation
 
-Part 4: Installation
---------------------
-
-All of the AvP game data, files and directories, need to be lowercase. 
+All of the AvP game data, files and directories, need to be lowercase.
 Either copy the avp executable to the game data directory or set the
 AVP_DATA environment variable to the game data directory.
 
 Local user settings are stored in ~/.avp.
 
-
-Part 5: Credits
----------------
+### Part 5: Credits
 
 The original game is by Rebellion Developments.
 
-Tim Beckmann, various code cleanup fixes
-Chuck Mason, initial OpenAL implementation
+- Tim Beckmann, various code cleanup fixes
+- Chuck Mason, initial OpenAL implementation
 
-For everything else, there's http://community.ioquake.org/c/avp
+For everything else, there's <http://community.ioquake.org/c/avp>
 
-Appendix A: Change History
---------------------------
+### Appendix A: Change History
 
 20150214:
-OpenGL ES 1.1 compatibility
-SDL2 support progress
+
+- OpenGL ES 1.1 compatibility
+- SDL2 support progress
 
 20141225:
-CMake build system
-x86_64 support
-Beginnings of SDL2 support
 
- 
-Appendix B: Gold edition MD5s
------------------------------
+- CMake build system
+- x86_64 support
+- Beginnings of SDL2 support
+
+### Appendix B: Gold edition MD5s
 
 A proper install of the Gold edition should look similar to this:
+
+```
 MD5 (avp_huds/alien.rif) = 4267d305ad3f18e6683f86b4eb755665
 MD5 (avp_huds/alien_hud.rif) = ff6b892af4665c81082e24a43903e987
 MD5 (avp_huds/disk.rif) = fe9a1f4e5caab35e38aabdbbb445aabc
@@ -299,3 +361,4 @@ MD5 (fastfile/tex7.ffl) = a1ee192c4a44d5bdb6dc1fe290c9fa77
 MD5 (fastfile/tex8.ffl) = 69c927deb5448b63a9c11186e8c29d3b
 MD5 (fastfile/tex9.ffl) = 156b6dcdc3b92a9d6c0cfdfbc2421b10
 MD5 (language.txt) = 10564fea944ef6680191ecc89a4616d5
+```
