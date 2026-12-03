@@ -585,6 +585,10 @@ static int WaveDifficulty(void);
 
 void DoHive(void)
 {
+	/* modern co-op: predaliens and praetorians become elites (refreshed before
+	   the early return so a value from an earlier game never lingers) */
+	AlienEliteLevel = ModernCoopWaves() ? WaveDifficulty() : 0;
+
 	/* don't do this for a net game */
 	if(AvP.Network != I_No_Network && AvP.NetworkAIServer==0) return;
 //	if(AvP.Network != I_No_Network)	return;
@@ -599,9 +603,6 @@ void DoHive(void)
 	Alt_NearAliens=0;
 	FarAliens=Alt_FarAliens;
 	Alt_FarAliens=0;
-
-	/* modern co-op: predaliens and praetorians become elites */
-	AlienEliteLevel = ModernCoopWaves() ? WaveDifficulty() : 0;
 
 	/* modern co-op waves: always attacking, waves come from UpdateCoopWaves */
 	if(ModernCoopWaves())

@@ -3305,6 +3305,7 @@ static void InteractWithMenuElement(enum AVPMENU_ELEMENT_INTERACTION_ID interact
 			if (interactionID == AVPMENU_ELEMENT_INTERACTION_SELECT)
 			{
 				extern int MP_Species;
+				extern void NewOnScreenMessage(unsigned char *messagePtr);
 				PLAYER_STATUS *psPtr = (PLAYER_STATUS *)(Player->ObStrategyBlock->SBdataptr);
 
 				GetNextAllowedSpecies(&MP_Species,TRUE);

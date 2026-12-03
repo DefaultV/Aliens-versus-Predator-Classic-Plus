@@ -134,7 +134,11 @@ void AddLightingEffectToObject(DISPLAYBLOCK *objectPtr, enum LIGHTING_EFFECTS_ID
 			/* lightblock light type */
 			lightPtr->LightType = LightType_PerVertex;
 			/* range */
-			lightPtr->LightRange = 20000; /* web port: 2x the original 10000 */
+			/* web port: Modern co-op flares light 2x the original 10000 */
+			{
+				extern int NetGame_ModernCoopWaves(void);
+				lightPtr->LightRange = NetGame_ModernCoopWaves() ? 20000 : 10000;
+			}
 
 			lightPtr->RedScale=255*256;
 			lightPtr->GreenScale=200*256;

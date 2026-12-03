@@ -5515,30 +5515,8 @@ int FireEmptyMinigun(PLAYER_WEAPON_DATA *weaponPtr) {
 
 void Maintain_Minigun(void *playerStatus, PLAYER_WEAPON_DATA *weaponPtr) {
 
-	/* web port: holding the secondary fire button keeps the barrels spinning,
-	   so the primary fires at once */
-	PLAYER_STATUS *minigunStatusPtr = (PLAYER_STATUS *)playerStatus;
-	int holdSpin = minigunStatusPtr
-		&& minigunStatusPtr->Mvt_InputRequests.Flags.Rqst_FireSecondaryWeapon
-		&& (weaponPtr->CurrentState==WEAPONSTATE_IDLE
-			|| weaponPtr->CurrentState==WEAPONSTATE_WAITING
-			|| weaponPtr->CurrentState==WEAPONSTATE_RECOIL_PRIMARY
-			|| weaponPtr->CurrentState==WEAPONSTATE_FIRING_SECONDARY
-			|| weaponPtr->CurrentState==WEAPONSTATE_RECOIL_SECONDARY);
-
    	if (weaponPtr->CurrentState!=WEAPONSTATE_FIRING_PRIMARY) {
-		if (holdSpin) {
-			if (Player->ObStrategyBlock->DynPtr->IsInContactWithFloor) {
-				Minigun_SpinSpeed+=(NormalFrameTime<<7);
-			}
-			if (Minigun_SpinSpeed>MINIGUN_MAX_SPEED) {
-				Minigun_SpinSpeed=MINIGUN_MAX_SPEED;
-			}
-			/* spinning slows you down like firing does */
-			minigunStatusPtr->Encumberance=TemplateWeapon[weaponPtr->WeaponIDNumber].Encum_FirePrime;
-		} else {
-			Minigun_SpinSpeed-=(NormalFrameTime<<3);
-		}
+		Minigun_SpinSpeed-=(NormalFrameTime<<3);
 		if (Minigun_SpinSpeed<MINIGUN_IDLE_SPEED) {
 			Minigun_SpinSpeed=MINIGUN_IDLE_SPEED;
 		}

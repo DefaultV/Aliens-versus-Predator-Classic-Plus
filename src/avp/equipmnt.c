@@ -1547,14 +1547,13 @@ TEMPLATE_WEAPON_DATA	TemplateWeapon[MAX_NO_OF_WEAPON_TEMPLATES] =
 		},
 		{ /* Encum_FirePrime */
 			#if FORCE_MINIGUN_STOP
-			/* web port: 40% of the original penalty (it used to stop you dead) */
-			3*ONE_FIXED/5, /* MovementMultiple	*/
+			0, 			   /* MovementMultiple	*/
 			#else
 			2*ONE_FIXED/3, /* MovementMultiple	*/
 			#endif
 			7*ONE_FIXED/8, /* TurningMultiple */
 			#if FORCE_MINIGUN_STOP
-			3*ONE_FIXED/5, /* JumpingMultiple */
+			0, 			   /* JumpingMultiple */
 			#else
 			2*ONE_FIXED/3, /* JumpingMultiple */
 			#endif

@@ -166,7 +166,7 @@ void Alien_ElectToPounce(STRATEGYBLOCK *sbPtr) {
 	}
 }
 
-/* web port: ordinary aliens panic and scurry away from a flamethrower.
+/* web port (Modern co-op): ordinary aliens panic and scurry away from a flamethrower.
    Checks every marine flaming nearby (the local player and other players'
    ghosts), not just the alien's current target. */
 #define ALIEN_FEAR_RANGE		(9000)
@@ -237,6 +237,8 @@ static void AlienFlamethrowerFear(STRATEGYBLOCK *sbPtr)
 	ALIEN_STATUS_BLOCK *alienStatusPointer=(ALIEN_STATUS_BLOCK *)(sbPtr->SBdataptr);
 
 	if (alienStatusPointer->FearTimer>0) alienStatusPointer->FearTimer-=NormalFrameTime;
+	/* Modern co-op only */
+	if (!NetGame_ModernCoopWaves()) return;
 	/* predaliens and praetorians aren't scared */
 	if (alienStatusPointer->Type!=AT_Standard) return;
 

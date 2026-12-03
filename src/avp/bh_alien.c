@@ -415,9 +415,10 @@ static int AlienElite_HealthScale(ALIEN_TYPE type)
 int AlienElite_AttackMultiple(STRATEGYBLOCK *sbPtr)
 {
 	ALIEN_STATUS_BLOCK *alienStatus = (ALIEN_STATUS_BLOCK *)sbPtr->SBdataptr;
-	/* all alien attacks do 75% of the original damage */
+	/* Modern co-op: all alien attacks do 75% of the original damage */
 	const int base = (ONE_FIXED*3)/4;
 	int perLevel, elite;
+	if (!NetGame_ModernCoopWaves()) return ONE_FIXED;
 	if (!alienStatus || !ALIEN_IS_ELITE(alienStatus)) return base;
 	perLevel = ((AlienEliteLevel-1) * ONE_FIXED) / 10;
 	if (alienStatus->Type == AT_Predalien)
