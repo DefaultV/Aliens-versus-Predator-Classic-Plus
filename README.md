@@ -1,6 +1,42 @@
-# Aliens vs Predator Gold Edition +: web port
+# Aliens vs Predator +
 
-This fork compiles the icculus Linux port to WebAssembly with Emscripten, so the game runs in a browser, and adds online multiplayer and co-op over a WebSocket relay. You need your own copy of the game data (for example the Steam release of Aliens versus Predator Classic 2000).
+Aliens vs Predator Gold, running in the browser. You need your own copy of the game data (for example the Steam release of Aliens versus Predator Classic 2000).
+
+## 1. Fully working web port with multiplayer
+
+The whole game runs in the browser through WebAssembly. The original multiplayer modes play exactly as they did in the original game.
+
+- **Every original mode works online:** Deathmatch, Species Deathmatch, Last Man Standing, Predator Tag, Alien Tag and Cooperative, for up to 8 players. Skirmish runs offline.
+- **A WebSocket relay replaces DirectPlay.** It handles rooms, the host's player limit and host migration. One server (`serve.js`) hosts both the game and the relay, on a single port.
+- **Joining is quick.** "Join Existing Game" opens the room list, and joining players go straight into the level. In modes where players choose their own species, the Esc menu has a species picker.
+- **Spectating.** While dead, you can watch another player and see what they see, such as night vision or predator vision.
+- **Fast loading.** A loading screen shows download progress, and the game data is cached in the browser, so later visits start quickly.
+- **Modern controls:** WASD and mouse with pointer lock, E to use, Space to jump, C to crouch, the mouse wheel to change weapons, F for vision modes and T/Y to chat. For the Marine, Q throws a flare and G switches to the last weapon.
+- **Fixes:** the window can be resized during play, and gunfire and death sounds are no longer dropped when many sounds play at once.
+
+## 2. Modern game mode
+
+A new co-op mode, picked by the host under "Co-op alien waves". Its balance changes apply only in this mode.
+
+- **Endless waves.** Waves grow each round, with a short break between them. If you die, you respawn when the wave is cleared and can watch a teammate until then. The game ends when the whole team is down.
+- **Difficulty from 1 to 10.** It scales wave size, spawn rate, how many aliens can be alive at once, alien health and the chance of predaliens and praetorians. An adaptive option speeds spawning up or slows it down according to how the team is doing.
+- **Boss waves.** Every fifth wave is a boss wave: a predalien pack on waves 5, 15, 25..., and praetorians with an escort on waves 10, 20, 30....
+- **Elite predaliens and praetorians.** They roar when they first close in, don't flinch, ignore wounds and get stronger with the difficulty. Predaliens are fast and pounce from further away. Praetorians are armoured at the front and weak from behind, so flank them.
+- **Alien behaviour.** Ordinary aliens run from a flamethrower, and alien attacks do 75% of their original damage.
+- **Teamwork.** Teammates glow through walls, with their names above them. Flares are unlimited, up to 6 burning at once, and light twice as far.
+- Predaliens and praetorians can appear on any co-op level.
+
+## 3. Co-op singleplayer (work in progress)
+
+The singleplayer campaigns can be played together in co-op.
+
+- **All three campaigns** (Marine, Predator and Alien) are in the co-op level list, after the 13 standard co-op maps.
+- **Level scripting works.** Dormant ("cocoon") aliens wake on their triggers, and switches react to every player.
+- **Spawning.** Players start at the level's singleplayer start point and respawn next to a living teammate.
+- **Level completion.** When the host finishes a level, the round ends for everyone.
+- **Not working yet:**
+  - Only aliens are networked. Human, predator, xenoborg, queen, facehugger and sentry-gun NPCs are removed in network games, so the Predator and Alien campaigns are mostly empty and Hangar (the queen fight) can't be finished.
+  - Co-op doesn't move on to the next level by itself. The host starts each level by hand.
 
 ## Quick start (Linux)
 
@@ -10,56 +46,7 @@ node web-multiplayer/serve.js            # game + relay on http://localhost:8788
 node web-multiplayer/serve.js 0.0.0.0    # also reachable from the LAN
 ```
 
-`./build-web.sh [--test] [--serve]` wraps the build. On Windows, use `launch-web.ps1`. [WEB_MULTIPLAYER.md](WEB_MULTIPLAYER.md) has the full build, deployment and test instructions.
-
-## What's new
-
-### Browser build
-
-- Runs in the browser through WebAssembly, with Emscripten's SDL, OpenGL ES and OpenAL. Bink movies and music are disabled.
-- Mouse look through pointer lock. Clicking the canvas captures the mouse and Esc releases it.
-- A loading screen with download progress. The game data is cached in IndexedDB and the server answers repeat loads with 304s, so later visits start quickly.
-- The profile screen is skipped. The newest profile is loaded, or a new one called "Player" is created.
-- The window can be resized during play.
-- Modern default controls: WASD and mouse, E to use, Space to jump, C to crouch, the mouse wheel to switch weapons, F for vision modes and T/Y to chat. For the Marine, Q throws a flare and G switches to the last weapon.
-- The main menu title reads "Aliens vs Predator: Gold Edition +".
-
-### Multiplayer
-
-- A WebSocket transport (`src/net_websocket.c` with `web-multiplayer/client.js`) replaces DirectPlay. The relay handles rooms, player IDs, the host's player limit (up to 8) and host migration.
-- `serve.js` serves the game and the relay (`/avp`) on the same port and also runs under Bun.
-- Every original mode works: Deathmatch, Species Deathmatch, Last Man Standing, Predator Tag, Alien Tag and Cooperative. Skirmish runs offline.
-- Joining is quicker. **Join Existing Game** opens the room list directly, and joining players skip the host's settings screen and enter the level straight away.
-- In modes where players choose their own species, the Esc menu has a species picker. A new choice applies at the next respawn.
-
-### Co-op
-
-- The Marine, Predator and Alien campaigns are in the co-op level list after the 13 standard co-op maps.
-- Dormant ("cocoon") aliens wake on their triggers again in network games.
-- On levels without multiplayer start points, players spawn at the singleplayer start and respawn at a teammate's position.
-- When the host finishes a level, the round ends for every player.
-- New host options:
-  - **Co-op alien waves.** Classic lets the level's generators trickle aliens in. Modern sends endless waves that grow each round, with a break between them. Every fifth wave is a boss wave with a predalien pack or praetorians.
-  - **Wave difficulty (1–10).** It scales wave size, spawn rate, how many aliens can be alive at once, alien health and the chance of elites.
-  - **Adaptive alien spawns**, which speed up or slow down spawning according to how the team is doing.
-- In Modern mode, a player who dies respawns when the wave is cleared and can watch a teammate until then, seeing what that teammate sees. Teammates glow through walls with their names above them.
-
-### Rebalance
-
-- Modern co-op: predaliens and praetorians become elites. They roar when they first close in, don't flinch, ignore wounding effects and get stronger with the difficulty. Elite predaliens pounce from further away.
-- Modern co-op: praetorians are armoured at the front (40% damage) and weak from behind (150% damage).
-- Ordinary aliens run from a flamethrower.
-- Alien attacks do 75% of their original damage.
-- Minigun: holding secondary fire keeps the barrels spinning, so the primary fire starts at once, and spinning slows you as firing does. The movement penalty for firing, which used to stop you dead, is now 40% of the original.
-
-### Build fixes
-
-- `build-game.py` works with current Emscripten releases, not only Unity's bundled copy.
-
-### Known limitations
-
-- Only aliens are networked. Network games remove marine, predator, xenoborg, queen, facehugger and sentry-gun NPCs, so Hangar (the queen fight) can't be completed and the Predator and Alien campaign levels are mostly empty.
-- Co-op doesn't move on to the next campaign level automatically. The host starts each level by hand.
+On Windows, use `launch-web.ps1`. [WEB_MULTIPLAYER.md](WEB_MULTIPLAYER.md) has the full build, deployment and test instructions.
 
 ---
 
@@ -105,11 +92,11 @@ Please see LICENSE for copyright and licensing information.
 As of this release, i686 and x86_64 builds have been tested on Mac OS X
 10.8, Ubuntu 14.04 LTS and Fedora 21.
 
-Previously missing features are still missing.  Multiplayer, movies, etc.
+Previously missing features are still missing. Multiplayer, movies, etc.
 
 ### Part 3: Compilation
 
-CMake, SDL 1.2, OpenAL and OpenGL support are required.  SDL 2.0 support is
+CMake, SDL 1.2, OpenAL and OpenGL support are required. SDL 2.0 support is
 also available but is experimental and incomplete at this time.
 
 An example of how to use CMake to build the game:
